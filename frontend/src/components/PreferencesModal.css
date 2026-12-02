@@ -1,0 +1,253 @@
+.preferences-modal {
+  width: min(680px, 92vw);
+  max-height: 85vh;
+  overflow-y: auto;
+}
+
+.preferences-section {
+  padding: 18px 0;
+}
+
+.preferences-section + .preferences-section {
+  border-top: 1px solid #e8e5f2;
+}
+
+.preferences-section-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  margin-bottom: 16px;
+}
+
+.preferences-section-icon {
+  width: 42px;
+  height: 42px;
+
+  flex-shrink: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 11px;
+
+  background: #f0edff;
+
+  font-size: 20px;
+}
+
+.preferences-section-heading h3 {
+  margin: 0 0 4px;
+
+  color: var(--text-dark);
+
+  font-size: 17px;
+}
+
+.preferences-section-heading p {
+  margin: 0;
+
+  color: #777;
+
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.preference-list {
+  display: flex;
+  flex-direction: column;
+
+  border: 1px solid #e6e3f0;
+  border-radius: 14px;
+
+  overflow: hidden;
+}
+
+.preference-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 20px;
+
+  padding: 15px 16px;
+
+  background: var(--surface);
+}
+
+.preference-row + .preference-row {
+  border-top: 1px solid #eceaf3;
+}
+
+.preference-text {
+  min-width: 0;
+}
+
+.preference-text h4 {
+  margin: 0 0 4px;
+
+  color: var(--text-dark);
+
+  font-size: 14px;
+}
+
+.preference-text p {
+  margin: 0;
+
+  color: #858585;
+
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+
+/* Toggle */
+
+.preference-toggle {
+  position: relative;
+
+  width: 48px;
+  height: 27px;
+
+  flex-shrink: 0;
+
+  padding: 0;
+
+  border: none;
+  border-radius: 999px;
+
+  background: #d7d5df;
+
+  cursor: pointer;
+
+  transition: background 0.2s ease;
+}
+
+.preference-toggle.active {
+  background: #6252e8;
+}
+
+.preference-toggle-knob {
+  position: absolute;
+
+  top: 4px;
+  left: 4px;
+
+  width: 19px;
+  height: 19px;
+
+  border-radius: 50%;
+
+  background: white;
+
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+
+  transition: transform 0.2s ease;
+}
+
+.preference-toggle.active .preference-toggle-knob {
+  transform: translateX(21px);
+}
+
+
+/* Buttons */
+
+.preferences-actions {
+  display: flex;
+  justify-content: flex-end;
+
+  gap: 10px;
+
+  padding-top: 20px;
+}
+
+.preferences-cancel-btn,
+.preferences-save-btn {
+  padding: 10px 17px;
+
+  border-radius: 10px;
+
+  font-size: 13px;
+  font-weight: 700;
+
+  cursor: pointer;
+}
+
+.preferences-cancel-btn {
+  border: 1px solid #d9d6e5;
+
+  background: white;
+
+  color: #666;
+}
+
+.preferences-save-btn {
+  border: 2px solid #24205f;
+
+  background: #6252e8;
+
+  color: white;
+
+  box-shadow: 3px 3px 0 #24205f;
+}
+
+.preferences-save-btn:hover {
+  transform: translateY(-1px);
+}
+
+
+/* Mobile */
+
+@media (max-width: 600px) {
+
+  .preferences-modal {
+    width: 94vw;
+  }
+
+  .preference-row {
+    align-items: flex-start;
+  }
+
+  .preference-toggle {
+    margin-top: 2px;
+  }
+
+  .preferences-actions {
+    flex-direction: column-reverse;
+  }
+
+  .preferences-cancel-btn,
+  .preferences-save-btn {
+    width: 100%;
+  }
+
+}
+/* ================================
+   LOGOUT SECTION
+================================ */
+
+.preferences-logout-section {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #e5e2ee;
+}
+
+.preferences-logout-btn {
+  width: 100%;
+  margin-top: 15px;
+  padding: 13px 16px;
+  border: 1px solid #f0caca;
+  border-radius: 12px;
+  background: #fff7f7;
+  color: #b42318;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.preferences-logout-btn:hover {
+  background: #fff0f0;
+  border-color: #e8aaaa;
+  transform: translateY(-1px);
+}

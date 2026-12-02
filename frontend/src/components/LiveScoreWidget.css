@@ -1,0 +1,279 @@
+/* ══════════════════════════════════════════════
+   LIVE SPORTS SCORE WIDGET (LEFT SIDEBAR)
+   ══════════════════════════════════════════════ */
+
+.live-sports-widget-card {
+  background: linear-gradient(145deg, #1e1b4b 0%, #0f172a 100%);
+  color: #ffffff;
+  border: 2.5px solid var(--text-dark, #1e293b);
+  border-radius: var(--radius-lg, 16px);
+  padding: 14px 16px;
+  box-shadow: 4px 4px 0px var(--text-dark, #1e293b);
+  margin-top: 0;
+  position: relative;
+  overflow: hidden;
+}
+
+.live-sports-widget-card::before {
+  content: '';
+  position: absolute;
+  top: -50px;
+  right: -50px;
+  width: 120px;
+  height: 120px;
+  background: radial-gradient(circle, rgba(239, 68, 68, 0.25) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+/* TOP BAR */
+.live-widget-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.live-status-indicator {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.live-pulsing-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(239, 68, 68, 0.2);
+  border: 1.5px solid #ef4444;
+  color: #fca5a5;
+  font-size: 10.5px;
+  font-weight: 900;
+  padding: 3px 8px;
+  border-radius: 20px;
+  letter-spacing: 0.5px;
+  width: fit-content;
+}
+
+.live-pulsing-badge.final-badge {
+  background: rgba(100, 116, 139, 0.2);
+  border-color: #94a3b8;
+  color: #cbd5e1;
+}
+
+.live-dot-pulse {
+  width: 7px;
+  height: 7px;
+  background-color: #ef4444;
+  border-radius: 50%;
+  box-shadow: 0 0 8px #ef4444;
+  animation: liveBeacon 1.2s infinite ease-in-out;
+}
+
+@keyframes liveBeacon {
+  0% { transform: scale(0.9); opacity: 0.7; }
+  50% { transform: scale(1.4); opacity: 1; }
+  100% { transform: scale(0.9); opacity: 0.7; }
+}
+
+.tournament-tag {
+  font-size: 11px;
+  color: #94a3b8;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 160px;
+}
+
+/* ═════════ ANIMATED SPORT GRAPHIC ═════════ */
+.live-sports-anim-frame {
+  width: 48px;
+  height: 48px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1.5px solid rgba(255, 255, 255, 0.15);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+}
+
+.sports-anim-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bouncing-ball {
+  font-size: 24px;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.4));
+  user-select: none;
+}
+
+/* FOOTBALL ANIMATION */
+.football-anim .football-ball {
+  animation: footballBounce 1.4s infinite ease-in-out;
+}
+
+@keyframes footballBounce {
+  0%, 100% { transform: translateY(8px) rotate(0deg) scale(1.05, 0.95); }
+  50% { transform: translateY(-10px) rotate(180deg) scale(0.95, 1.05); }
+}
+
+/* BASKETBALL ANIMATION */
+.basketball-anim .basketball-ball {
+  animation: basketballDunk 1.2s infinite cubic-bezier(0.28, 0.84, 0.42, 1);
+}
+
+@keyframes basketballDunk {
+  0%, 100% { transform: translateY(9px) scale(1.1, 0.9); }
+  45% { transform: translateY(-12px) scale(0.9, 1.1) rotate(-15deg); }
+  60% { transform: translateY(-8px) scale(1, 1); }
+}
+
+/* VOLLEYBALL ANIMATION */
+.volleyball-anim .volleyball-ball {
+  animation: volleyballSpike 1.6s infinite ease-in-out;
+}
+
+@keyframes volleyballSpike {
+  0% { transform: translate(-10px, 8px) rotate(0deg); }
+  50% { transform: translate(0px, -12px) rotate(120deg); }
+  100% { transform: translate(10px, 8px) rotate(240deg); }
+}
+
+/* CRICKET ANIMATION */
+.cricket-anim .cricket-wickets {
+  position: absolute;
+  left: 2px;
+  font-size: 18px;
+}
+.cricket-anim .cricket-ball {
+  font-size: 14px;
+  animation: cricketBowl 1.3s infinite ease-in-out;
+}
+
+@keyframes cricketBowl {
+  0% { transform: translate(14px, -10px); }
+  50% { transform: translate(2px, 6px); }
+  100% { transform: translate(-10px, -6px); }
+}
+
+/* BADMINTON ANIMATION */
+.badminton-anim .shuttle-cock {
+  animation: badmintonFloat 1.8s infinite ease-in-out;
+}
+
+@keyframes badmintonFloat {
+  0%, 100% { transform: translateY(6px) rotate(-10deg); }
+  50% { transform: translateY(-10px) rotate(25deg); }
+}
+
+/* ═════════ MATCH DETAILS & PERIOD ═════════ */
+.live-match-details {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.match-title-text {
+  font-size: 13px;
+  font-weight: 800;
+  color: #f8fafc;
+  margin: 0;
+}
+
+.match-period-badge {
+  background: #312e81;
+  color: #a5b4fc;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid #4338ca;
+}
+
+/* ═════════ SCOREBOARD BOX ═════════ */
+.live-scoreboard-box {
+  background: rgba(15, 23, 42, 0.85);
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.scoreboard-team {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+}
+
+.scoreboard-team.team-left {
+  justify-content: space-between;
+}
+
+.scoreboard-team.team-right {
+  justify-content: space-between;
+}
+
+.team-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: #e2e8f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 90px;
+}
+
+.team-score {
+  font-size: 20px;
+  font-weight: 900;
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  padding: 2px 8px;
+  border-radius: 6px;
+  min-width: 26px;
+  text-align: center;
+  font-family: monospace;
+}
+
+.score-vs-divider {
+  font-size: 11px;
+  font-weight: 900;
+  color: #64748b;
+  padding: 0 8px;
+}
+
+/* ═════════ FOOTER ═════════ */
+.live-widget-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10.5px;
+  color: #94a3b8;
+  border-top: 1px dashed rgba(255, 255, 255, 0.12);
+  padding-top: 6px;
+}
+
+.live-venue-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 140px;
+}
+
+.live-sync-indicator {
+  color: #34d399;
+  font-weight: 700;
+}

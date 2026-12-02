@@ -1,0 +1,204 @@
+/* ============================================
+   NAVBAR HEADER
+   ============================================ */
+
+.navbar-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(247, 245, 238, 0.95);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 2px solid rgba(30, 27, 75, 0.10);
+  padding: 10px 0;
+  transition: all 0.3s ease;
+}
+
+/* 3-Column Grid: Menu | Brand (Centered) | Profile */
+/* padding: 0 48px brings menu and profile icons slightly inside */
+.navbar-container {
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 0 48px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+}
+
+
+/* ============================================
+   LEFT: Hamburger Menu Button
+   ============================================ */
+
+.menu-button {
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  background: var(--surface);
+  border: 2.5px solid var(--text-dark);
+  border-radius: var(--radius-md);
+  box-shadow: 2.5px 2.5px 0px var(--text-dark);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.menu-button:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3.5px 3.5px 0px var(--text-dark);
+  background: var(--primary-light);
+}
+
+.hamburger-icon {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 20px;
+}
+
+.hamburger-icon .bar {
+  height: 2.5px;
+  background-color: var(--text-dark);
+  border-radius: 4px;
+  transition: width 0.2s ease;
+  display: block;
+}
+
+.hamburger-icon .bar.long   { width: 100%; }
+.hamburger-icon .bar.medium { width: 72%; }
+.hamburger-icon .bar.short  { width: 48%; }
+
+.menu-button:hover .bar.medium { width: 100%; }
+.menu-button:hover .bar.short  { width: 100%; }
+
+
+/* ============================================
+   CENTER: Brand Section (HiveX title centered)
+   ============================================ */
+
+.brand-section {
+  text-align: center;
+  justify-self: center;
+}
+
+.brand-logo {
+  font-family: 'Outfit', sans-serif;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  line-height: 1;
+}
+
+.brand-hive {
+  color: var(--text-dark);
+}
+
+.brand-x {
+  color: var(--primary);
+  background: linear-gradient(135deg, var(--primary) 0%, #818cf8 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-size: 32px;
+}
+
+.brand-tagline {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.7px;
+  margin-top: 2px;
+  white-space: nowrap;
+}
+
+
+/* ============================================
+   RIGHT: Profile Button (Clearly Visible)
+   ============================================ */
+
+.profile-button {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  background: #5842E3;
+  border: 2.5px solid var(--text-dark);
+  border-radius: 50%;
+  box-shadow: 2.5px 2.5px 0px var(--text-dark);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  overflow: hidden;
+}
+
+.profile-button:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3.5px 3.5px 0px var(--text-dark);
+}
+
+.profile-avatar-circle {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: #5842E3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.avatar-letter {
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 800;
+  font-family: 'Outfit', sans-serif;
+  line-height: 1;
+  user-select: none;
+}
+
+.navbar-profile-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  display: block;
+}
+
+
+/* ============================================
+   RESPONSIVE
+   ============================================ */
+
+@media (max-width: 900px) {
+  .navbar-container {
+    padding: 0 24px;
+  }
+}
+
+@media (max-width: 600px) {
+  .navbar-container {
+    padding: 0 16px;
+  }
+  .brand-tagline {
+    display: none;
+  }
+  .brand-logo {
+    font-size: 22px;
+  }
+  .brand-x {
+    font-size: 26px;
+  }
+  .menu-button,
+  .profile-button {
+    width: 38px;
+    height: 38px;
+  }
+}

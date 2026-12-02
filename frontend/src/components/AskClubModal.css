@@ -1,0 +1,62 @@
+.ask-club-modal {
+  max-width: 600px;
+  width: 92%;
+}
+
+.ask-club-intro {
+  margin: 0 0 20px;
+  color: #666;
+  line-height: 1.5;
+}
+
+.ask-club-modal .form-group {
+  margin-bottom: 16px;
+}
+
+.ask-club-modal label {
+  display: block;
+  margin-bottom: 7px;
+  font-weight: 700;
+  color: var(--text-dark);
+}
+
+.ask-club-modal input,
+.ask-club-modal textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 13px;
+  border: 2px solid var(--text-dark);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text-dark);
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+.ask-club-modal textarea {
+  resize: vertical;
+  min-height: 120px;
+}
+
+.ask-club-modal input:focus,
+.ask-club-modal textarea:focus {
+  box-shadow: 3px 3px 0 var(--primary);
+}
+
+.ask-club-submit {
+  width: 100%;
+  padding: 12px 18px;
+  border: 2px solid var(--text-dark);
+  border-radius: 10px;
+  background: var(--primary);
+  color: white;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 3px 3px 0 var(--text-dark);
+  transition: 0.15s ease;
+}
+
+.ask-club-submit:hover {
+  transform: translate(-1px, -1px);
+}

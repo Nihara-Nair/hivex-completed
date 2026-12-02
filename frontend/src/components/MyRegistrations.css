@@ -1,0 +1,124 @@
+.registrations-modal {
+  max-width: 720px;
+  width: 92%;
+}
+
+.registrations-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.my-registration-card {
+  background: var(--surface);
+  border: 2px solid var(--text-dark);
+  border-radius: 14px;
+  padding: 18px;
+  box-shadow: 3px 3px 0 var(--text-dark);
+}
+
+.registration-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 15px;
+  margin-bottom: 15px;
+}
+
+.registration-card-top h3 {
+  margin: 0 0 5px;
+  color: var(--text-dark);
+}
+
+.registration-club {
+  margin: 0;
+  font-weight: 600;
+  color: #666;
+}
+
+.my-registration-status {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.my-registration-status.pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.my-registration-status.approved {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.my-registration-status.rejected {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.registration-details {
+  border-top: 1px solid #ddd;
+  padding-top: 12px;
+}
+
+.registration-details p {
+  margin: 7px 0;
+  font-size: 14px;
+}
+
+.registration-message {
+  margin-top: 15px;
+  padding: 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.approved-message {
+  background: #ecfdf5;
+  color: #065f46;
+}
+
+.rejected-message {
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.pending-message {
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.empty-registrations {
+  text-align: center;
+  padding: 45px 20px;
+}
+
+.empty-icon {
+  font-size: 42px;
+  margin-bottom: 12px;
+}
+
+.empty-registrations h3 {
+  margin-bottom: 8px;
+}
+
+.empty-registrations p {
+  color: #666;
+  max-width: 450px;
+  margin: auto;
+  line-height: 1.5;
+}
+
+@media (max-width: 600px) {
+  .registration-card-top {
+    flex-direction: column;
+  }
+
+  .my-registration-status {
+    align-self: flex-start;
+  }
+}

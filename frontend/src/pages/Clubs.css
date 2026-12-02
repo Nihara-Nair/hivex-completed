@@ -1,0 +1,116 @@
+.clubs-sketch-page {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 16px 16px 40px 16px;
+  width: 100%;
+}
+
+/* Sub-Header Tabs matching sketch: Clubs • Events • Fests */
+.sketch-tabs-header {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.tab-buttons-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--surface);
+  border: 2.5px solid var(--text-dark);
+  padding: 8px 20px;
+  border-radius: var(--radius-full);
+  box-shadow: 3.5px 3.5px 0px var(--text-dark);
+}
+
+.sketch-tab-btn {
+  font-family: 'Outfit', sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.2s ease;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+}
+
+.sketch-tab-btn:hover {
+  color: var(--text-dark);
+}
+
+.sketch-tab-btn.active {
+  color: var(--primary);
+  background: var(--primary-light);
+}
+
+.tab-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.tab-separator {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text-dark);
+  user-select: none;
+}
+
+/* Search Bar */
+.clubs-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--surface);
+  border: 2.5px solid var(--text-dark);
+  border-radius: var(--radius-lg);
+  padding: 12px 18px;
+  margin-bottom: 24px;
+  box-shadow: 4px 4px 0px var(--text-dark);
+}
+
+.search-icon {
+  font-size: 18px;
+}
+
+.clubs-search-bar input {
+  border: none;
+  background: transparent;
+  width: 100%;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-dark);
+}
+
+.clear-search-btn {
+  background: var(--bg-secondary);
+  border: 1.5px solid var(--text-dark);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+/* 3D Vibrant Card Grid (Matching Image 2 Reference) */
+.clubs-3d-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 20px;
+}
+
+@media (max-width: 600px) {
+  .sketch-tab-btn {
+    font-size: 16px;
+    padding: 2px 6px;
+  }
+  .tab-buttons-row {
+    padding: 6px 12px;
+    gap: 6px;
+  }
+  .clubs-3d-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,225 @@
+.club-3d-card {
+  border-radius: 28px;
+  padding: 22px 24px;
+  position: relative;
+  overflow: hidden;
+  border: 2.5px solid var(--text-dark);
+  box-shadow: 4px 6px 0px var(--text-dark), var(--shadow-soft);
+  transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  color: #FFFFFF;
+}
+
+.club-3d-card:hover {
+  transform: translateY(-4px) scale(1.01);
+  box-shadow: 6px 10px 0px var(--text-dark), var(--shadow-dock);
+}
+
+.card-inner-layout {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  height: 100%;
+}
+
+.card-text-side {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  z-index: 2;
+}
+
+.card-type-chip {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  background: rgba(255, 255, 255, 0.25);
+  backdrop-filter: blur(4px);
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  margin-bottom: 8px;
+  color: #FFFFFF;
+}
+
+.card-title {
+  font-family: 'Outfit', sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+  color: #FFFFFF;
+  line-height: 1.2;
+  margin-bottom: 6px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+}
+
+.card-desc {
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.92);
+  line-height: 1.4;
+  margin-bottom: 16px;
+  font-weight: 500;
+}
+
+.card-footer-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: auto;
+}
+
+.card-members {
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.95);
+  background: rgba(0, 0, 0, 0.15);
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+}
+
+.card-explore-btn {
+  background: #FFFFFF;
+  color: var(--text-dark);
+  font-weight: 800;
+  font-size: 12.5px;
+  padding: 6px 14px;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--text-dark);
+  box-shadow: 2px 2px 0px var(--text-dark);
+  text-decoration: none;
+  margin-left: auto;
+  transition: all 0.15s ease;
+}
+
+.card-explore-btn:hover {
+  background: var(--text-dark);
+  color: #FFFFFF;
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0px rgba(0, 0, 0, 0.4);
+}
+
+/* 3D Visual Graphic Frame (Right side) */
+.card-graphic-side {
+  position: relative;
+  z-index: 1;
+}
+
+.graphic-3d-bubble {
+  width: 76px;
+  height: 76px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.28);
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1), inset 0 2px 4px rgba(255, 255, 255, 0.4);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(6deg);
+  transition: transform 0.3s ease;
+}
+
+.club-3d-card:hover .graphic-3d-bubble {
+  transform: rotate(0deg) scale(1.1);
+}
+
+.graphic-3d-emoji {
+  font-size: 42px;
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.2));
+}
+
+/* ===================================================
+   VIBRANT COLOR THEMES (Directly matching Image 2 reference)
+   =================================================== */
+
+/* 1. Coral / Orange (Gin Rummy) */
+.card-theme-coral {
+  background: linear-gradient(135deg, #FF6B4A 0%, #FF8566 100%);
+}
+
+/* 2. Lavender / Purple (Dice Party) */
+.card-theme-purple {
+  background: linear-gradient(135deg, #A78BFA 0%, #9333EA 100%);
+}
+
+/* 3. Mint / Emerald (Match Monster Green) */
+.card-theme-green {
+  background: linear-gradient(135deg, #4ADE80 0%, #16A34A 100%);
+}
+
+/* 4. Sky Blue (8 Ball Pool) */
+.card-theme-blue {
+  background: linear-gradient(135deg, #38BDF8 0%, #2563EB 100%);
+}
+
+/* 5. Sunshine Gold / Yellow (Cup Pong) */
+.card-theme-yellow {
+  background: linear-gradient(135deg, #FACC15 0%, #D97706 100%);
+  color: var(--text-dark);
+}
+.card-theme-yellow .card-title,
+.card-theme-yellow .card-desc,
+.card-theme-yellow .card-members {
+  color: var(--text-dark);
+}
+.card-theme-yellow .card-type-chip {
+  background: rgba(30, 27, 75, 0.12);
+  border-color: rgba(30, 27, 75, 0.25);
+  color: var(--text-dark);
+}
+.card-theme-yellow .graphic-3d-bubble {
+  background: rgba(255, 255, 255, 0.45);
+  border-color: rgba(255, 255, 255, 0.7);
+}
+
+/* 6. Indigo / Violet (Ocho) */
+.card-theme-indigo {
+  background: linear-gradient(135deg, #818CF8 0%, #4F46E5 100%);
+}
+
+/* 7. Teal / Cyan (Bowling) */
+.card-theme-teal {
+  background: linear-gradient(135deg, #2DD4BF 0%, #0D9488 100%);
+}
+
+/* 8. Peach / Amber (Chess) */
+.card-theme-peach {
+  background: linear-gradient(135deg, #FB923C 0%, #EA580C 100%);
+}
+
+/* Tall Card variant */
+.tall-card {
+  grid-row: span 2;
+  display: flex;
+  flex-direction: column;
+}
+.tall-card .card-inner-layout {
+  flex-direction: column-reverse;
+  align-items: flex-start;
+}
+.tall-card .graphic-3d-bubble {
+  width: 100px;
+  height: 100px;
+  margin-bottom: 12px;
+}
+.tall-card .graphic-3d-emoji {
+  font-size: 56px;
+}
+
+@media (max-width: 480px) {
+  .club-3d-card {
+    padding: 16px 18px;
+  }
+  .card-title {
+    font-size: 18px;
+  }
+  .graphic-3d-bubble {
+    width: 60px;
+    height: 60px;
+  }
+  .graphic-3d-emoji {
+    font-size: 32px;
+  }
+}

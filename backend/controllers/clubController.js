@@ -1,0 +1,342 @@
+const Club = require('../models/Club')
+const User = require('../models/User')
+const sendError = require('../utils/sendError')
+const { isValidId } = require('../utils/validators')
+
+const normalizeUsername = (value) =>
+  String(value || '').trim().toLowerCase().replace(/^@+/, '')
+
+// Members' names/emails are only visible to super admins and the club's own admin.
+const canSeeMembers = (user, club) =>
+  !!user &&
+  (user.role === 'super-admin' ||
+    club.adminId?._id?.toString() === user._id.toString() ||
+    club.adminId?.toString() === user._id.toString())
+
+const shapeClub = (club, user) => {
+  const obj = club.toObject()
+  if (!canSeeMembers(user, club)) {
+    // Public view: ids only (keeps .length working on the frontend)
+    obj.members = (club.members || []).map((m) => m._id || m)
+  }
+  obj.memberCount = (club.members || []).length
+  return obj
+}
+
+// ==========================================
+// Get all clubs (public; member details only for admins)
+// ==========================================
+const getClubs = async (req, res) => {
+  try {
+    const clubs = await Club.find()
+      .populate('adminId', 'name email')
+      .populate('members', 'name email rollNumber year division')
+      .sort({ name: 1 })
+
+    res.json(clubs.map((club) => shapeClub(club, req.user)))
+  } catch (error) {
+    sendError(res, error, 'Failed to fetch clubs')
+  }
+}
+
+// ==========================================
+// Get single club
+// ==========================================
+const getClubById = async (req, res) => {
+  try {
+    const club = await Club.findById(req.params.id)
+      .populate('adminId', 'name email')
+      .populate('members', 'name email rollNumber year division')
+
+    if (!club) {
+      return res.status(404).json({ message: 'Club not found' })
+    }
+
+    res.json(shapeClub(club, req.user))
+  } catch (error) {
+    sendError(res, error, 'Failed to fetch club')
+  }
+}
+
+// ==========================================
+// Create club (Super Admin)
+// ==========================================
+const createClub = async (req, res) => {
+  try {
+    const { name, description, icon, category } = req.body
+    const username = normalizeUsername(req.body.username)
+
+    if (!name || !name.trim()) {
+      return res.status(400).json({ message: 'Club name is required' })
+    }
+    if (!username) {
+      return res.status(400).json({ message: 'Club username is required' })
+    }
+
+    const existing = await Club.findOne({
+      $or: [{ name: name.trim() }, { username }]
+    })
+    if (existing) {
+      return res.status(400).json({ message: 'Club already exists' })
+    }
+
+    const club = await Club.create({
+      name: name.trim(),
+      username,
+      description,
+      icon,
+      category
+    })
+
+    res.status(201).json({ message: 'Club created successfully', club })
+  } catch (error) {
+    sendError(res, error, 'Failed to create club')
+  }
+}
+
+// ==========================================
+// Update club (Super Admin)
+// ==========================================
+const updateClub = async (req, res) => {
+  try {
+    const club = await Club.findById(req.params.id)
+    if (!club) {
+      return res.status(404).json({ message: 'Club not found' })
+    }
+
+    const { name, description, icon, category } = req.body
+
+    if (name !== undefined) {
+      if (!name.trim()) {
+        return res.status(400).json({ message: 'Club name cannot be empty' })
+      }
+      const clash = await Club.findOne({ name: name.trim(), _id: { $ne: club._id } })
+      if (clash) return res.status(400).json({ message: 'Another club already uses this name' })
+      club.name = name.trim()
+    }
+
+    if (req.body.username !== undefined) {
+      const username = normalizeUsername(req.body.username)
+      if (!username) {
+        return res.status(400).json({ message: 'Club username cannot be empty' })
+      }
+      const clash = await Club.findOne({ username, _id: { $ne: club._id } })
+      if (clash) return res.status(400).json({ message: 'Another club already uses this username' })
+      club.username = username
+    }
+
+    if (description !== undefined) club.description = description
+    if (icon !== undefined) club.icon = icon
+    if (category !== undefined) club.category = category
+
+    await club.save()
+    res.json({ message: 'Club updated successfully', club })
+  } catch (error) {
+    sendError(res, error, 'Failed to update club')
+  }
+}
+
+// ==========================================
+// Delete club + everything attached to it (Super Admin)
+// ==========================================
+const deleteClub = async (req, res) => {
+  try {
+    const club = await Club.findById(req.params.id)
+    if (!club) {
+      return res.status(404).json({ message: 'Club not found' })
+    }
+
+    const Post = require('../models/Post')
+    const Comment = require('../models/Comment')
+    const Event = require('../models/Event')
+    const Registration = require('../models/Registration')
+    const RSVP = require('../models/RSVP')
+    const SavedItem = require('../models/SavedItem')
+    const Query = require('../models/Query')
+    const Notification = require('../models/Notification')
+
+    const postIds = (await Post.find({ clubId: club._id }).select('_id')).map((p) => p._id)
+    const eventIds = (await Event.find({ clubId: club._id }).select('_id')).map((e) => e._id)
+
+    await Promise.all([
+      Comment.deleteMany({ postId: { $in: postIds } }),
+      SavedItem.deleteMany({
+        $or: [
+          { itemType: 'post', itemId: { $in: postIds } },
+          { itemType: 'event', itemId: { $in: eventIds } }
+        ]
+      }),
+      Registration.deleteMany({ eventId: { $in: eventIds } }),
+      RSVP.deleteMany({ eventId: { $in: eventIds } }),
+      Post.deleteMany({ clubId: club._id }),
+      Event.deleteMany({ clubId: club._id }),
+      Query.deleteMany({ clubId: club._id }),
+      Notification.deleteMany({ clubId: club._id })
+    ])
+
+    await club.deleteOne()
+    res.json({ message: 'Club deleted successfully' })
+  } catch (error) {
+    sendError(res, error, 'Failed to delete club')
+  }
+}
+
+// ==========================================
+// Assign a club admin (Super Admin)
+// ==========================================
+const assignClubAdmin = async (req, res) => {
+  try {
+    const { adminId } = req.body
+    const { clubId } = req.params
+
+    if (!isValidId(adminId)) {
+      return res.status(400).json({ message: 'A valid adminId is required' })
+    }
+
+    const club = await Club.findById(clubId)
+    if (!club) {
+      return res.status(404).json({ message: 'Club not found' })
+    }
+
+    const user = await User.findById(adminId)
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' })
+    }
+
+    if (user.role === 'super-admin') {
+      return res.status(400).json({ message: 'A super admin cannot be assigned as a club admin' })
+    }
+
+    // One club per admin
+    const otherClub = await Club.findOne({ adminId: user._id, _id: { $ne: club._id } })
+    if (otherClub) {
+      return res.status(400).json({
+        message: `This user already manages "${otherClub.name}". Remove them from that club first.`
+      })
+    }
+
+    // Auto-promote a student so assignment is a single step
+    if (user.role !== 'club-admin') {
+      user.role = 'club-admin'
+      await user.save()
+    }
+
+    club.adminId = user._id
+    await club.save()
+
+    res.json({
+      message: 'Club admin assigned successfully',
+      club: { id: club._id, name: club.name, adminId: club.adminId }
+    })
+  } catch (error) {
+    sendError(res, error, 'Failed to assign club admin')
+  }
+}
+
+// ==========================================
+// Remove a club admin (Super Admin)
+// ==========================================
+const removeClubAdmin = async (req, res) => {
+  try {
+    const club = await Club.findById(req.params.clubId)
+    if (!club) {
+      return res.status(404).json({ message: 'Club not found' })
+    }
+
+    if (!club.adminId) {
+      return res.status(400).json({ message: 'This club has no assigned admin' })
+    }
+
+    club.adminId = null
+    await club.save()
+
+    res.json({
+      message: 'Club admin removed successfully',
+      club: { id: club._id, name: club.name, adminId: null }
+    })
+  } catch (error) {
+    sendError(res, error, 'Failed to remove club admin')
+  }
+}
+
+// ==========================================
+// Join a club (Student)
+// ==========================================
+const joinClub = async (req, res) => {
+  try {
+    const club = await Club.findById(req.params.clubId)
+    if (!club) {
+      return res.status(404).json({ message: 'Club not found' })
+    }
+
+    const alreadyMember = club.members.some(
+      (memberId) => memberId.toString() === req.user._id.toString()
+    )
+    if (alreadyMember) {
+      return res.status(400).json({ message: 'You are already a member of this club' })
+    }
+
+    club.members.push(req.user._id)
+    await club.save()
+
+    res.json({ message: 'Joined club successfully', clubId: club._id, clubName: club.name })
+  } catch (error) {
+    sendError(res, error, 'Failed to join club')
+  }
+}
+
+// ==========================================
+// Leave a club (Student)
+// ==========================================
+const leaveClub = async (req, res) => {
+  try {
+    const club = await Club.findById(req.params.clubId)
+    if (!club) {
+      return res.status(404).json({ message: 'Club not found' })
+    }
+
+    const isMember = club.members.some(
+      (memberId) => memberId.toString() === req.user._id.toString()
+    )
+    if (!isMember) {
+      return res.status(400).json({ message: 'You are not a member of this club' })
+    }
+
+    club.members = club.members.filter(
+      (memberId) => memberId.toString() !== req.user._id.toString()
+    )
+    await club.save()
+
+    res.json({ message: 'Left club successfully', clubId: club._id, clubName: club.name })
+  } catch (error) {
+    sendError(res, error, 'Failed to leave club')
+  }
+}
+
+// ==========================================
+// Clubs joined by logged-in user
+// ==========================================
+const getMyClubs = async (req, res) => {
+  try {
+    const clubs = await Club.find({ members: req.user._id })
+      .populate('adminId', 'name email')
+      .select('name username description icon category adminId')
+
+    res.json(clubs)
+  } catch (error) {
+    sendError(res, error, 'Failed to fetch your clubs')
+  }
+}
+
+module.exports = {
+  getClubs,
+  getClubById,
+  createClub,
+  updateClub,
+  deleteClub,
+  assignClubAdmin,
+  removeClubAdmin,
+  joinClub,
+  leaveClub,
+  getMyClubs
+}

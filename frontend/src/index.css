@@ -1,0 +1,143 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&family=Fredoka:wght@600;700;900&family=Bungee&display=swap');
+
+:root {
+  /* Main Palette inspired by Luna & modern retro theme */
+  --bg-main: #F7F5EE;
+  --bg-secondary: #EFECE1;
+  --surface: #FFFFFF;
+  --surface-alt: #F4F0E6;
+
+  /* Primary Brand - Slate Blue / Periwinkle */
+  --primary: #5842E3;
+  --primary-hover: #4833D2;
+  --primary-light: #EEECFB;
+
+  /* Text colors */
+  --text-dark: #1E1B4B;
+  --text-muted: #64748B;
+  --text-light: #94A3B8;
+
+  /* Folder Category Accents (#30ua & Keya inspiration) */
+  --cat-sport: #60A5FA;
+  --cat-sport-bg: #EFF6FF;
+
+  --cat-tech: #34D399;
+  --cat-tech-bg: #ECFDF5;
+
+  --cat-science: #FB923C;
+  --cat-science-bg: #FFF7ED;
+
+  --cat-culture: #FACC15;
+  --cat-culture-bg: #FEFCE8;
+
+  --cat-art: #F472B6;
+  --cat-art-bg: #FDF2F8;
+
+  --cat-music: #38BDF8;
+  --cat-music-bg: #F0F9FF;
+
+  /* UI Borders & Shadows */
+  --border-subtle: #E2E8F0;
+  --border-bold: #1E1B4B;
+  --shadow-retro: 4px 4px 0px #1E1B4B;
+  --shadow-soft: 0 10px 30px -5px rgba(30, 27, 75, 0.08);
+  --shadow-dock: 0 20px 40px -10px rgba(88, 66, 227, 0.25);
+
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-full: 9999px;
+
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  color: var(--text-dark);
+  background-color: var(--bg-main);
+  line-height: 1.5;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  min-height: 100vh;
+  background-color: var(--bg-main);
+  background-image: url('./assets/campus_retro_bg.jpg');
+  background-size: cover;
+  background-position: center top;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+  color: var(--text-dark);
+  overflow-x: hidden;
+}
+
+body {
+  font-size: 15px;
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  padding-bottom: 0;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'Outfit', 'Plus Jakarta Sans', sans-serif;
+  color: var(--text-dark);
+  font-weight: 700;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+button:active {
+  transform: scale(0.96);
+}
+
+input, textarea, select {
+  font-family: inherit;
+  outline: none;
+}
+
+/* Scrollbar customization */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-secondary);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--primary);
+  border-radius: var(--radius-full);
+}
+
+/* Animations */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes popIn {
+  0% { transform: scale(0.9); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.fade-in {
+  animation: fadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.pop-in {
+  animation: popIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}

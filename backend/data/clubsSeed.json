@@ -1,0 +1,37 @@
+[
+  {
+    "username": "folklok",
+    "name": "Folklok",
+    "icon": "🎭",
+    "category": "culture",
+    "description": "A cultural community that celebrates traditions, performing arts, drama, dance, and student talent at Fergusson College."
+  },
+  {
+    "username": "sathi",
+    "name": "Sathi",
+    "icon": "🤝",
+    "category": "social",
+    "description": "A student initiative that supports visually impaired students by providing scribe assistance during examinations and academic activities."
+  },
+  {
+    "username": "volleyball",
+    "name": "Volleyball Club",
+    "icon": "🏐",
+    "category": "sport",
+    "description": "A sports community for students interested in volleyball training, team selections, inter-college matches, and tournaments."
+  },
+  {
+    "username": "basketball",
+    "name": "Basketball Club",
+    "icon": "🏀",
+    "category": "sport",
+    "description": "A sports community for students interested in basketball training, 3x3 tournaments, and collegiate leagues."
+  },
+  {
+    "username": "readers",
+    "name": "Readers Club",
+    "icon": "📚",
+    "category": "culture",
+    "description": "A community for students who enjoy books, literature discussions, creative writing, and book exchange circles."
+  }
+]

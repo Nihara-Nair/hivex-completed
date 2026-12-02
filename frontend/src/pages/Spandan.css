@@ -1,0 +1,425 @@
+/* =========================
+   SPANDAN PAGE
+   ========================= */
+
+.spandan-page {
+  min-height: 100vh;
+  padding: 28px;
+  padding-bottom: 120px;
+  background: var(--bg-main);
+  color: var(--text-dark);
+}
+
+/* Back Button */
+
+.spandan-back-btn {
+  display: inline-block;
+  margin-bottom: 20px;
+  color: var(--text-dark);
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.spandan-back-btn:hover {
+  text-decoration: underline;
+}
+
+/* Hero */
+
+.spandan-hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 30px;
+
+  padding: 40px;
+
+  border: 2px solid var(--text-dark);
+  border-radius: var(--radius-lg);
+
+  background: var(--surface);
+
+  box-shadow: 6px 6px 0 var(--text-dark);
+}
+
+.spandan-hero-content {
+  max-width: 700px;
+}
+
+.spandan-tag {
+  display: inline-block;
+  margin-bottom: 14px;
+
+  padding: 7px 12px;
+
+  border: 2px solid var(--text-dark);
+  border-radius: var(--radius-sm);
+
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.spandan-hero h1 {
+  margin: 0;
+  font-size: clamp(42px, 7vw, 82px);
+  line-height: 0.95;
+  letter-spacing: -3px;
+}
+
+.spandan-hero p {
+  max-width: 600px;
+  margin: 20px 0;
+
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+.spandan-hero-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+.spandan-hero-info span {
+  padding: 8px 12px;
+
+  border: 1.5px solid var(--text-dark);
+  border-radius: var(--radius-sm);
+
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.spandan-hero-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.spandan-primary-btn,
+.spandan-secondary-btn,
+.spandan-register-btn {
+  display: inline-block;
+  text-align: center;
+  text-decoration: none;
+
+  padding: 12px 18px;
+
+  border: 2px solid var(--text-dark);
+  border-radius: var(--radius-sm);
+
+  font-weight: 800;
+  cursor: pointer;
+
+  box-shadow: 3px 3px 0 var(--text-dark);
+}
+
+.spandan-primary-btn {
+  background: var(--primary);
+  color: white;
+}
+
+.spandan-secondary-btn {
+  background: var(--surface);
+  color: var(--text-dark);
+}
+
+.spandan-primary-btn:hover,
+.spandan-secondary-btn:hover,
+.spandan-register-btn:hover {
+  transform: translate(-2px, -2px);
+}
+
+.spandan-hero-visual {
+  min-width: 220px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.spandan-big-emoji {
+  width: 190px;
+  height: 190px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border: 3px solid var(--text-dark);
+  border-radius: 45%;
+
+  background: var(--primary);
+
+  font-size: 100px;
+
+  transform: rotate(5deg);
+
+  box-shadow: 8px 8px 0 var(--text-dark);
+}
+
+/* Sections */
+
+.spandan-section {
+  margin-top: 50px;
+}
+
+.spandan-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.spandan-section-heading span {
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.spandan-section-heading h2 {
+  margin: 0;
+  font-size: 28px;
+}
+
+/* About */
+
+.spandan-about-card {
+  padding: 24px;
+
+  border: 2px solid var(--text-dark);
+  border-radius: var(--radius-md);
+
+  background: var(--surface);
+
+  box-shadow: 4px 4px 0 var(--text-dark);
+}
+
+.spandan-about-card p {
+  margin: 0 0 14px;
+  line-height: 1.7;
+}
+
+.spandan-about-card p:last-child {
+  margin-bottom: 0;
+}
+
+/* Information Cards */
+
+.spandan-info-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+
+.spandan-info-card {
+  padding: 22px;
+
+  border: 2px solid var(--text-dark);
+  border-radius: var(--radius-md);
+
+  background: var(--surface);
+
+  box-shadow: 4px 4px 0 var(--text-dark);
+}
+
+.info-icon {
+  font-size: 32px;
+}
+
+.spandan-info-card h3 {
+  margin: 14px 0 8px;
+}
+
+.spandan-info-card p {
+  margin: 0;
+  line-height: 1.5;
+  font-size: 14px;
+}
+
+/* Schedule */
+
+.spandan-schedule {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.schedule-item {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: 20px;
+
+  padding: 20px;
+
+  border: 2px solid var(--text-dark);
+  border-radius: var(--radius-md);
+
+  background: var(--surface);
+
+  box-shadow: 4px 4px 0 var(--text-dark);
+}
+
+.schedule-date {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.schedule-date strong {
+  font-size: 14px;
+}
+
+.schedule-date span {
+  font-size: 12px;
+}
+
+.schedule-content h3 {
+  margin: 0 0 8px;
+}
+
+.schedule-content p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* Gallery */
+
+.spandan-gallery {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+
+.gallery-image-card {
+  overflow: hidden;
+
+  border: 2px solid var(--text-dark);
+  border-radius: var(--radius-md);
+
+  background: var(--surface);
+
+  box-shadow: 4px 4px 0 var(--text-dark);
+
+  transition: transform 0.2s ease;
+}
+
+.gallery-image-card:hover {
+  transform: translateY(-3px);
+}
+
+.gallery-image-card img {
+  width: 100%;
+  height: 180px;
+
+  display: block;
+
+  object-fit: cover;
+
+  transition: transform 0.3s ease;
+}
+
+.gallery-image-card:hover img {
+  transform: scale(1.05);
+}
+
+.gallery-image-card span {
+  display: block;
+
+  padding: 12px;
+
+  font-size: 13px;
+  font-weight: 800;
+}
+
+/* Registration */
+
+.spandan-register-section {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 30px;
+
+  margin-top: 60px;
+  padding: 30px;
+
+  border: 2px solid var(--text-dark);
+  border-radius: var(--radius-lg);
+
+  background: var(--primary);
+
+  color: white;
+
+  box-shadow: 6px 6px 0 var(--text-dark);
+}
+
+.spandan-register-section span {
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.spandan-register-section h2 {
+  margin: 8px 0;
+}
+
+.spandan-register-section p {
+  margin: 0;
+}
+
+.spandan-register-btn {
+  background: white;
+  color: var(--text-dark);
+  white-space: nowrap;
+}
+
+/* Responsive */
+
+@media (max-width: 900px) {
+  .spandan-hero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .spandan-hero-visual {
+    width: 100%;
+  }
+
+  .spandan-info-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .spandan-gallery {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .spandan-page {
+    padding: 18px;
+    padding-bottom: 110px;
+  }
+
+  .spandan-hero {
+    padding: 25px;
+  }
+
+  .spandan-hero h1 {
+    font-size: 48px;
+  }
+
+  .spandan-info-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .spandan-gallery {
+    grid-template-columns: 1fr;
+  }
+
+  .schedule-item {
+    grid-template-columns: 1fr;
+  }
+
+  .spandan-register-section {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

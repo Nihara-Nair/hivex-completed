@@ -1,0 +1,816 @@
+/* =========================
+   WELLNESS PAGE
+========================= */
+
+.wellness-page {
+  width: min(1180px, 94%);
+  margin: 0 auto;
+  padding: 35px 0 150px;
+}
+
+
+/* =========================
+   HERO
+========================= */
+
+.wellness-hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 30px;
+
+  padding: 40px;
+
+  margin-bottom: 24px;
+
+  background: #eefcf5;
+
+  border: 3px solid var(--text-dark);
+  border-radius: 24px;
+
+  box-shadow: 6px 6px 0 var(--text-dark);
+}
+
+.wellness-hero-content {
+  max-width: 760px;
+}
+
+.wellness-badge {
+  display: inline-block;
+
+  padding: 7px 13px;
+
+  border: 2px solid var(--text-dark);
+  border-radius: 999px;
+
+  background: #d1fae5;
+
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+
+.wellness-hero h1 {
+  margin: 15px 0 10px;
+
+  font-size: clamp(34px, 5vw, 58px);
+  line-height: 1.05;
+
+  color: var(--text-dark);
+}
+
+.wellness-hero h1 span {
+  color: #4f46e5;
+}
+
+.wellness-hero p {
+  max-width: 650px;
+
+  margin: 0;
+
+  color: #64748b;
+
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+.wellness-hero-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 130px;
+  height: 130px;
+
+  border: 3px solid var(--text-dark);
+  border-radius: 28px;
+
+  background: white;
+
+  font-size: 62px;
+
+  box-shadow: 4px 4px 0 var(--text-dark);
+}
+
+
+/* =========================
+   GENERAL CARD
+========================= */
+
+.wellness-card {
+  margin-bottom: 24px;
+
+  padding: 28px;
+
+  background: var(--surface);
+
+  border: 2px solid var(--text-dark);
+  border-radius: 18px;
+
+  box-shadow: 4px 4px 0 var(--text-dark);
+}
+
+.section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+
+  gap: 20px;
+
+  margin-bottom: 24px;
+}
+
+.section-kicker {
+  display: block;
+
+  margin-bottom: 6px;
+
+  color: #6366f1;
+
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 1px;
+}
+
+.section-heading h2,
+.analysis-header h2,
+.response-heading h2 {
+  margin: 0 0 7px;
+
+  color: var(--text-dark);
+
+  font-size: 25px;
+}
+
+.section-heading p,
+.analysis-header p {
+  margin: 0;
+
+  color: #6b7280;
+
+  line-height: 1.5;
+}
+
+.today-badge,
+.history-count {
+  padding: 7px 12px;
+
+  border: 2px solid var(--text-dark);
+  border-radius: 999px;
+
+  background: #f5f3ff;
+
+  color: var(--text-dark);
+
+  font-size: 12px;
+  font-weight: 800;
+}
+
+
+/* =========================
+   MOOD BUTTONS
+========================= */
+
+.mood-grid {
+  display: grid;
+
+  grid-template-columns: repeat(5, 1fr);
+
+  gap: 14px;
+}
+
+.mood-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  min-height: 125px;
+
+  border: 2px solid var(--text-dark);
+  border-radius: 15px;
+
+  background: white;
+
+  cursor: pointer;
+
+  box-shadow: 3px 3px 0 var(--text-dark);
+
+  transition:
+    transform 0.15s ease,
+    background 0.15s ease;
+}
+
+.mood-button:hover {
+  transform: translateY(-3px);
+}
+
+.mood-button.selected {
+  background: #ede9fe;
+
+  box-shadow:
+    5px 5px 0 #4f46e5;
+
+  transform: translateY(-3px);
+}
+
+.mood-emoji {
+  font-size: 43px;
+
+  margin-bottom: 8px;
+}
+
+.mood-label {
+  font-weight: 800;
+
+  color: var(--text-dark);
+}
+
+
+/* =========================
+   JOURNAL
+========================= */
+
+.journal-icon {
+  font-size: 35px;
+}
+
+.wellness-journal-input {
+  width: 100%;
+
+  box-sizing: border-box;
+
+  padding: 17px;
+
+  resize: vertical;
+
+  min-height: 170px;
+
+  border: 2px solid var(--text-dark);
+  border-radius: 13px;
+
+  background: #fffdf8;
+
+  color: var(--text-dark);
+
+  font-family: inherit;
+  font-size: 15px;
+
+  line-height: 1.6;
+}
+
+.wellness-journal-input:focus {
+  outline: none;
+
+  box-shadow: 4px 4px 0 #6366f1;
+}
+
+.journal-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+
+  gap: 15px;
+
+  margin-top: 14px;
+}
+
+.journal-footer span {
+  color: #888;
+
+  font-size: 12px;
+}
+
+.save-checkin-btn {
+  padding: 11px 18px;
+
+  border: 2px solid var(--text-dark);
+  border-radius: 10px;
+
+  background: #6366f1;
+
+  color: white;
+
+  font-weight: 800;
+
+  cursor: pointer;
+
+  box-shadow: 3px 3px 0 var(--text-dark);
+}
+
+.save-checkin-btn:hover {
+  transform: translate(-1px, -1px);
+}
+
+
+/* =========================
+   RESPONSE
+========================= */
+
+.response-card {
+  background: #faf8ff;
+}
+
+.response-heading {
+  display: flex;
+  align-items: center;
+
+  gap: 13px;
+
+  margin-bottom: 18px;
+}
+
+.response-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 48px;
+  height: 48px;
+
+  border: 2px solid var(--text-dark);
+  border-radius: 13px;
+
+  background: #ede9fe;
+
+  font-size: 24px;
+}
+
+.response-message {
+  padding: 18px;
+
+  border-left: 5px solid #6366f1;
+
+  border-radius: 10px;
+
+  background: white;
+}
+
+.response-message p {
+  margin: 0;
+
+  color: #374151;
+
+  line-height: 1.7;
+}
+
+.reflection-options {
+  margin-top: 22px;
+}
+
+.reflection-options > p {
+  margin-bottom: 12px;
+
+  color: var(--text-dark);
+
+  font-weight: 800;
+}
+
+.reflection-buttons {
+  display: grid;
+
+  grid-template-columns: repeat(2, 1fr);
+
+  gap: 10px;
+}
+
+.reflection-btn {
+  padding: 12px;
+
+  border: 2px solid #d1d5db;
+  border-radius: 10px;
+
+  background: white;
+
+  color: var(--text-dark);
+
+  text-align: left;
+
+  font-weight: 700;
+
+  cursor: pointer;
+}
+
+.reflection-btn:hover,
+.reflection-btn.selected {
+  border-color: #6366f1;
+
+  background: #f5f3ff;
+}
+
+
+/* =========================
+   ANALYSIS
+========================= */
+
+.analysis-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+
+  gap: 20px;
+
+  margin-bottom: 25px;
+}
+
+.period-toggle {
+  display: flex;
+
+  padding: 4px;
+
+  border: 2px solid var(--text-dark);
+  border-radius: 11px;
+
+  background: white;
+}
+
+.period-toggle button {
+  padding: 8px 13px;
+
+  border: 0;
+  border-radius: 7px;
+
+  background: transparent;
+
+  color: var(--text-dark);
+
+  font-weight: 700;
+
+  cursor: pointer;
+}
+
+.period-toggle button.active {
+  background: #6366f1;
+
+  color: white;
+}
+
+.wellness-stat-grid {
+  display: grid;
+
+  grid-template-columns: repeat(4, 1fr);
+
+  gap: 13px;
+
+  margin-bottom: 28px;
+}
+
+.wellness-stat {
+  padding: 17px;
+
+  border: 2px solid var(--text-dark);
+  border-radius: 13px;
+
+  background: #fffdf8;
+}
+
+.wellness-stat span {
+  display: block;
+
+  font-size: 22px;
+
+  margin-bottom: 6px;
+}
+
+.wellness-stat strong {
+  display: block;
+
+  font-size: 25px;
+
+  color: var(--text-dark);
+}
+
+.wellness-stat small {
+  color: #777;
+
+  font-size: 12px;
+}
+
+
+/* =========================
+   MOOD BARS
+========================= */
+
+.mood-analysis h3 {
+  margin-bottom: 18px;
+
+  color: var(--text-dark);
+}
+
+.mood-bars {
+  display: flex;
+  flex-direction: column;
+
+  gap: 12px;
+}
+
+.mood-bar-row {
+  display: grid;
+
+  grid-template-columns: 130px 1fr 25px;
+
+  align-items: center;
+
+  gap: 10px;
+}
+
+.mood-bar-label {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.mood-bar-track {
+  height: 13px;
+
+  overflow: hidden;
+
+  border-radius: 999px;
+
+  background: #e5e7eb;
+}
+
+.mood-bar-fill {
+  height: 100%;
+
+  min-width: 4px;
+
+  border-radius: 999px;
+
+  background: #8b5cf6;
+
+  transition: width 0.3s ease;
+}
+
+.mood-bar-count {
+  font-weight: 800;
+
+  text-align: right;
+}
+
+.overall-reflection {
+  display: flex;
+
+  align-items: flex-start;
+
+  gap: 12px;
+
+  margin-top: 25px;
+
+  padding: 16px;
+
+  border-radius: 12px;
+
+  background: #f0fdf4;
+}
+
+.overall-reflection span {
+  font-size: 23px;
+}
+
+.overall-reflection p {
+  margin: 0;
+
+  color: #374151;
+
+  line-height: 1.6;
+}
+
+
+/* =========================
+   HISTORY
+========================= */
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+
+  gap: 12px;
+}
+
+.history-item {
+  display: flex;
+
+  gap: 14px;
+
+  padding: 14px;
+
+  border: 1px solid #ddd;
+
+  border-radius: 12px;
+
+  background: #fffdf8;
+}
+
+.history-mood {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 48px;
+  height: 48px;
+
+  border-radius: 12px;
+
+  background: #f5f3ff;
+
+  font-size: 27px;
+}
+
+.history-content {
+  min-width: 0;
+
+  flex: 1;
+}
+
+.history-top {
+  display: flex;
+  justify-content: space-between;
+
+  gap: 10px;
+
+  margin-bottom: 5px;
+}
+
+.history-top strong {
+  color: var(--text-dark);
+}
+
+.history-top span {
+  color: #888;
+
+  font-size: 12px;
+}
+
+.history-content p {
+  margin: 0;
+
+  color: #666;
+
+  line-height: 1.5;
+
+  word-break: break-word;
+}
+
+.empty-wellness-history {
+  padding: 35px;
+
+  text-align: center;
+
+  border: 2px dashed #c7c3e8;
+
+  border-radius: 14px;
+
+  background: #faf9ff;
+}
+
+.empty-wellness-history span {
+  display: block;
+
+  margin-bottom: 8px;
+
+  font-size: 40px;
+}
+
+.empty-wellness-history h3 {
+  margin-bottom: 7px;
+}
+
+.empty-wellness-history p {
+  margin: 0;
+
+  color: #777;
+}
+
+
+/* =========================
+   RESET + DISCLAIMER
+========================= */
+
+.wellness-reset-area {
+  display: flex;
+  justify-content: center;
+
+  margin: 10px 0 25px;
+}
+
+.clear-today-btn {
+  padding: 8px 13px;
+
+  border: 1px solid #ccc;
+  border-radius: 8px;
+
+  background: transparent;
+
+  color: #777;
+
+  font-size: 12px;
+
+  cursor: pointer;
+}
+
+.clear-today-btn:hover {
+  background: #fef2f2;
+
+  color: #991b1b;
+}
+
+.wellness-disclaimer {
+  max-width: 800px;
+
+  margin: 0 auto;
+
+  color: #888;
+
+  font-size: 12px;
+
+  line-height: 1.6;
+
+  text-align: center;
+}
+
+
+/* =========================
+   RESPONSIVE
+========================= */
+
+@media (max-width: 850px) {
+
+  .wellness-hero {
+    flex-direction: column;
+
+    align-items: flex-start;
+  }
+
+  .wellness-hero-icon {
+    min-width: 90px;
+    width: 90px;
+    height: 90px;
+
+    font-size: 43px;
+  }
+
+  .mood-grid {
+    grid-template-columns:
+      repeat(3, 1fr);
+  }
+
+  .wellness-stat-grid {
+    grid-template-columns:
+      repeat(2, 1fr);
+  }
+
+  .analysis-header {
+    flex-direction: column;
+  }
+
+}
+
+@media (max-width: 600px) {
+
+  .wellness-page {
+    width: 92%;
+
+    padding-top: 20px;
+  }
+
+  .wellness-hero,
+  .wellness-card {
+    padding: 20px;
+  }
+
+  .wellness-hero h1 {
+    font-size: 36px;
+  }
+
+  .mood-grid {
+    grid-template-columns:
+      repeat(2, 1fr);
+  }
+
+  .reflection-buttons {
+    grid-template-columns: 1fr;
+  }
+
+  .wellness-stat-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .mood-bar-row {
+    grid-template-columns:
+      100px 1fr 20px;
+  }
+
+  .journal-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .save-checkin-btn {
+    width: 100%;
+  }
+
+  .section-heading {
+    flex-direction: column;
+  }
+
+}
