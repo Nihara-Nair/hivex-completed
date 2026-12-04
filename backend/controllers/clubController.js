@@ -155,6 +155,11 @@ const deleteClub = async (req, res) => {
     const Query = require('../models/Query')
     const Notification = require('../models/Notification')
 
+    const clubName = club.name
+    const memberIds = (club.members || []).filter(
+      (memberId) => memberId.toString() !== req.user._id.toString()
+    )
+
     const postIds = (await Post.find({ clubId: club._id }).select('_id')).map((p) => p._id)
     const eventIds = (await Event.find({ clubId: club._id }).select('_id')).map((e) => e._id)
 
@@ -175,6 +180,20 @@ const deleteClub = async (req, res) => {
     ])
 
     await club.deleteOne()
+
+    if (memberIds.length > 0) {
+      await Notification.insertMany(
+        memberIds.map((memberId) => ({
+          studentId: memberId,
+          clubId: null,
+          type: 'announcement',
+          title: `Club deleted: ${clubName}`,
+          description: `The club "${clubName}" that you were a member of has been removed by the administration.`,
+          isRead: false
+        }))
+      )
+    }
+
     res.json({ message: 'Club deleted successfully' })
   } catch (error) {
     sendError(res, error, 'Failed to delete club')

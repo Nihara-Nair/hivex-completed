@@ -201,10 +201,13 @@ function RegistrationModal({
 
     if (targetEventId) {
       try {
-        await registrationsApi.register(targetEventId)
+        await registrationsApi.register(targetEventId, {
+          message: formData.message.trim()
+        })
         backendSuccess = true
       } catch (err) {
-        console.warn('Backend registration response:', err?.message)
+        alert(err?.message || 'Registration failed.')
+        return
       }
     }
 
@@ -245,6 +248,7 @@ function RegistrationModal({
 
     // Notify club admin via storage event
     window.dispatchEvent(new Event('hivex-registration-submitted'))
+    window.dispatchEvent(new Event('hivex-notifications-updated'))
 
     // Success alert with detailed feedback
     if (normalizedType === 'team') {

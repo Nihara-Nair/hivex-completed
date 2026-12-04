@@ -6,7 +6,8 @@ import {
   postsApi,
   eventsApi,
   registrationsApi,
-  queriesApi
+  queriesApi,
+  notificationsApi
 } from '../services/api'
 import { getLoggedInStudent, isUserLoggedIn } from '../utils/auth'
 import CertificateModal from '../components/CertificateModal'
@@ -25,7 +26,18 @@ function ClubAdmin() {
 
   // Selected Club (default to url parameter or first club)
   const [selectedClubId, setSelectedClubId] = useState(urlClubId || 'basketball')
-  const currentClub = defaultClubs.find((c) => c.id === selectedClubId) || defaultClubs[0]
+  const matchedBackendClub = backendClubs.find(
+    (bc) => bc.username?.toLowerCase() === selectedClubId?.toLowerCase() || bc._id === selectedClubId
+  )
+  const matchedDefaultClub = defaultClubs.find((c) => c.id === selectedClubId)
+  const currentClub = matchedBackendClub
+    ? {
+        id: matchedBackendClub.username || matchedBackendClub._id,
+        name: matchedBackendClub.name,
+        icon: matchedBackendClub.icon || matchedDefaultClub?.icon || '🎪',
+        category: matchedBackendClub.category || matchedDefaultClub?.category || 'general'
+      }
+    : matchedDefaultClub || defaultClubs[0]
 
   const currentBackendClub = backendClubs.find(
     (bc) =>
@@ -359,14 +371,18 @@ function ClubAdmin() {
           if (assigned?.username) {
             setSelectedClubId(assigned.username)
           }
+        } else if (list.length > 0 && !list.some((bc) => bc.username === selectedClubId || bc._id === selectedClubId)) {
+          setSelectedClubId(list[0].username || list[0]._id)
         }
       } catch (err) {
         console.warn('Could not load backend clubs for ClubAdmin:', err)
       }
     }
     loadBackendClubs()
+    window.addEventListener('hivex-clubs-updated', loadBackendClubs)
     return () => {
       isMounted = false
+      window.removeEventListener('hivex-clubs-updated', loadBackendClubs)
     }
   }, [])
 
@@ -426,14 +442,7 @@ function ClubAdmin() {
           joinedAt: currentBackendClub.updatedAt || new Date().toISOString(),
           role: 'Active Member'
         }))
-        setClubMembers((prev) => {
-          const localOnly = prev.filter(
-            (lm) =>
-              !lm.backendId &&
-              !mappedMembers.some((bm) => bm.email && bm.email === lm.email)
-          )
-          return [...mappedMembers, ...localOnly]
-        })
+        setClubMembers(mappedMembers)
       }
 
       // Fetch club posts from backend
@@ -521,7 +530,16 @@ function ClubAdmin() {
           }))
 
           setRegistrations((prev) => {
-            const localOnly = prev.filter((lr) => !lr.backendId)
+            const localOnly = prev.filter(
+              (lr) =>
+                !lr.backendId &&
+                lr.id > 1000 &&
+                !flattenedRegs.some(
+                  (br) =>
+                    br.email?.toLowerCase() === lr.email?.toLowerCase() &&
+                    br.eventName?.toLowerCase() === lr.eventName?.toLowerCase()
+                )
+            )
             return [...flattenedRegs, ...localOnly]
           })
         } catch (err) {
@@ -535,6 +553,31 @@ function ClubAdmin() {
           }
         } catch (err) {
           console.warn('Could not fetch club queries:', err)
+        }
+
+        try {
+          const myNotifs = await notificationsApi.getMy()
+          if (Array.isArray(myNotifs)) {
+            const relevant = myNotifs
+              .filter(
+                (n) =>
+                  n.clubId?._id === currentBackendClub._id ||
+                  n.clubId === currentBackendClub._id
+              )
+              .map((n) => ({
+                id: n._id,
+                backendId: n._id,
+                queryId: n.queryId?._id || n.queryId || null,
+                title: n.title,
+                desc: n.description,
+                type: n.type,
+                unread: !n.isRead,
+                createdAt: n.createdAt
+              }))
+            setClubNotifications(relevant)
+          }
+        } catch (err) {
+          console.warn('Could not fetch admin notifications:', err)
         }
       } else {
         setClubQueries([])
@@ -792,6 +835,39 @@ function ClubAdmin() {
             isClosed: false
           }
         }
+
+        if (mediaPostForm.type === 'event' || mediaPostForm.type === 'registration') {
+          try {
+            const evRes = await eventsApi.create({
+              clubId: currentBackendClub._id,
+              title: mediaPostForm.title.trim(),
+              description: mediaPostForm.content.trim(),
+              date: mediaPostForm.eventDate || 'TBA',
+              time: mediaPostForm.eventTime || 'TBA',
+              location: mediaPostForm.eventLocation || 'Campus',
+              registrationRequired: mediaPostForm.registrationType !== 'none'
+            })
+            if (evRes?.event) {
+              setEventsList((prev) => [
+                {
+                  id: evRes.event._id,
+                  backendId: evRes.event._id,
+                  title: evRes.event.title,
+                  date: evRes.event.date,
+                  time: evRes.event.time,
+                  location: evRes.event.location,
+                  type: 'Club Event',
+                  registrationType: mediaPostForm.registrationType || 'single',
+                  maxSlots: 50
+                },
+                ...prev
+              ])
+              window.dispatchEvent(new Event('hivex-events-updated'))
+            }
+          } catch (evErr) {
+            console.warn('Could not create matching backend event:', evErr)
+          }
+        }
       } catch (err) {
         alert(err?.message || 'You are not authorized to post for this club.')
         return
@@ -823,6 +899,7 @@ function ClubAdmin() {
       videoUrl: ''
     })
     setImagePreview('')
+    window.dispatchEvent(new Event('hivex-post-created'))
     showToast('📢 Post published successfully to live student feed with registration option!')
     setActiveTab('overview')
   }
@@ -840,6 +917,7 @@ function ClubAdmin() {
     setPosts(updated)
     const localOnly = updated.filter((p) => !p.backendId)
     localStorage.setItem(`hivex-club-posts-${selectedClubId}`, JSON.stringify(localOnly))
+    window.dispatchEvent(new Event('hivex-post-created'))
     showToast('Post deleted.')
   }
 
@@ -853,9 +931,21 @@ function ClubAdmin() {
       const res = await queriesApi.reply(queryId, draft)
       const updatedQuery = res?.query
       setClubQueries((prev) =>
-        prev.map((q) => (q._id === queryId ? updatedQuery || { ...q, reply: draft, status: 'replied' } : q))
+        prev.map((q) => (q._id === queryId ? updatedQuery || { ...q, reply: draft, status: 'answered' } : q))
       )
       setReplyDrafts((prev) => ({ ...prev, [queryId]: '' }))
+
+      const matchingNotif = clubNotifications.find(
+        (n) => n.queryId === queryId && n.unread && n.backendId
+      )
+      if (matchingNotif) {
+        notificationsApi.markAsRead(matchingNotif.backendId).catch(() => {})
+        setClubNotifications((prev) =>
+          prev.map((n) => (n.id === matchingNotif.id ? { ...n, unread: false } : n))
+        )
+        window.dispatchEvent(new Event('hivex-notifications-updated'))
+      }
+
       showToast('💬 Reply sent to student!')
     } catch (err) {
       alert(err?.message || 'Failed to send reply.')
@@ -921,7 +1011,32 @@ function ClubAdmin() {
       registrationType: 'team',
       maxSlots: 20
     })
+    window.dispatchEvent(new Event('hivex-events-updated'))
     showToast(`🎪 Event "${newEvent.title}" created with dedicated attendance sheet!`)
+  }
+
+  const handleDeleteEvent = async (ev) => {
+    if (!window.confirm(`Delete event "${ev.title}" from database and student views?`)) return
+
+    if (ev.backendId && isUserLoggedIn()) {
+      try {
+        await eventsApi.delete(ev.backendId)
+      } catch (err) {
+        alert(err?.message || 'You are not authorized to delete this event.')
+        return
+      }
+    }
+
+    const updated = eventsList.filter((item) => item.id !== ev.id)
+    setEventsList(updated)
+    const localOnly = updated.filter((item) => !item.backendId)
+    localStorage.setItem(`hivex-att-events-${selectedClubId}`, JSON.stringify(localOnly))
+    setRegistrations((prev) => prev.filter((r) => r.eventId !== ev.id))
+    if (selectedEventId === ev.id) {
+      setSelectedEventId(updated[0]?.id || '')
+    }
+    window.dispatchEvent(new Event('hivex-events-updated'))
+    showToast(`🗑️ Event "${ev.title}" deleted.`)
   }
 
   // ── 3. CLOSE / OPEN EVENT REGISTRATIONS (ADMIN PRIVILEGE) ──
@@ -1254,7 +1369,14 @@ function ClubAdmin() {
             onChange={(e) => handleClubChange(e.target.value)}
             title="Switch Club Management"
           >
-            {defaultClubs.map((club) => (
+            {(backendClubs.length > 0
+              ? backendClubs.map((bc) => ({
+                  id: bc.username || bc._id,
+                  icon: bc.icon || '🎪',
+                  name: bc.name
+                }))
+              : defaultClubs
+            ).map((club) => (
               <option key={club.id} value={club.id}>
                 {club.icon} {club.name}
               </option>
@@ -1365,6 +1487,11 @@ function ClubAdmin() {
           onClick={() => setActiveTab('overview')}
         >
           📊 Overview & Feed
+          {clubQueries.filter((q) => !q.reply && q.status === 'pending').length > 0 && (
+            <span className="ca-tab-badge">
+              {clubQueries.filter((q) => !q.reply && q.status === 'pending').length}
+            </span>
+          )}
         </button>
 
         <button
@@ -1432,6 +1559,35 @@ function ClubAdmin() {
       ══════════════════════════════════════════ */}
       {activeTab === 'overview' && (
         <section className="ca-section-card pop-in">
+          {clubQueries.filter((q) => !q.reply && q.status === 'pending').length > 0 && (
+            <div
+              style={{
+                background: '#fef3c7',
+                border: '2px solid #d97706',
+                borderRadius: 'var(--radius-md)',
+                padding: '12px 16px',
+                marginBottom: '16px',
+                color: '#92400e',
+                fontWeight: '700',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '10px',
+                flexWrap: 'wrap'
+              }}
+            >
+              <span>
+                🔔 {clubQueries.filter((q) => !q.reply && q.status === 'pending').length} new student question(s) from Ask Club waiting for your reply!
+              </span>
+              <a
+                href="#club-queries-section"
+                style={{ color: '#92400e', textDecoration: 'underline', fontWeight: '800' }}
+              >
+                Reply Now ↓
+              </a>
+            </div>
+          )}
+
           <div className="ca-section-header">
             <h2>📊 {currentClub.name} Published Announcements & Active Forms</h2>
             <div style={{ display: 'flex', gap: '8px' }}>
@@ -1507,15 +1663,17 @@ function ClubAdmin() {
           </div>
 
           {clubQueries.length > 0 && (
-            <div style={{ marginTop: '24px' }}>
+            <div id="club-queries-section" style={{ marginTop: '24px' }}>
               <h3 style={{ marginBottom: '12px' }}>💬 Student Questions & Club Queries ({clubQueries.length})</h3>
               <div style={{ display: 'grid', gap: '12px' }}>
-                {clubQueries.map((q) => (
+                {clubQueries.map((q) => {
+                  const isAnswered = q.status === 'answered' || q.status === 'replied' || !!q.reply
+                  return (
                   <div key={q._id} className="admin-item-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '8px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <strong>👤 {q.studentId?.name || 'Student'} ({q.studentId?.rollNumber || 'N/A'})</strong>
-                      <span className={`badge-role ${q.status === 'replied' ? 'winner' : 'participant'}`}>
-                        {q.status === 'replied' ? '✓ Replied' : '⏳ Pending'}
+                      <span className={`badge-role ${isAnswered ? 'winner' : 'participant'}`}>
+                        {isAnswered ? '✓ Replied' : '⏳ Pending'}
                       </span>
                     </div>
                     <p style={{ margin: 0, fontSize: '13.5px' }}>
@@ -1544,7 +1702,8 @@ function ClubAdmin() {
                       </div>
                     )}
                   </div>
-                ))}
+                  )
+                })}
               </div>
             </div>
           )}
@@ -2701,6 +2860,12 @@ function ClubAdmin() {
                       }}
                     >
                       📝 Attendance Sheet
+                    </button>
+                    <button
+                      className="ca-action-btn delete"
+                      onClick={() => handleDeleteEvent(ev)}
+                    >
+                      🗑️ Delete
                     </button>
                   </div>
                 </div>

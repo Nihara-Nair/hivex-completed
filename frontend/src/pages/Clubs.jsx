@@ -1,50 +1,86 @@
 import { useState, useEffect } from 'react'
 import ClubCard from '../components/ClubCard'
 import { clubs } from '../data/clubs'
-import { clubsApi } from '../services/api'
+import { clubsApi, eventsApi } from '../services/api'
 import './Clubs.css'
 
 function Clubs() {
   const [activeTab, setActiveTab] = useState('clubs')
   const [searchQuery, setSearchQuery] = useState('')
   const [backendClubs, setBackendClubs] = useState([])
+  const [backendClubsLoaded, setBackendClubsLoaded] = useState(false)
+  const [backendEvents, setBackendEvents] = useState([])
+  const [backendEventsLoaded, setBackendEventsLoaded] = useState(false)
 
   useEffect(() => {
-    clubsApi.getAll()
-      .then((data) => {
-        if (Array.isArray(data)) {
-          setBackendClubs(data)
-        }
-      })
-      .catch((err) => {
-        console.error('Failed to load clubs from backend:', err)
-      })
+    const loadClubs = () => {
+      clubsApi.getAll()
+        .then((data) => {
+          if (Array.isArray(data)) {
+            setBackendClubs(data)
+            setBackendClubsLoaded(true)
+          }
+        })
+        .catch((err) => {
+          console.error('Failed to load clubs from backend:', err)
+        })
+    }
+
+    const loadEvents = () => {
+      eventsApi.getAll()
+        .then((data) => {
+          if (Array.isArray(data)) {
+            setBackendEvents(data)
+            setBackendEventsLoaded(true)
+          }
+        })
+        .catch((err) => {
+          console.error('Failed to load events from backend:', err)
+        })
+    }
+
+    loadClubs()
+    loadEvents()
+
+    window.addEventListener('hivex-clubs-updated', loadClubs)
+    window.addEventListener('hivex-events-updated', loadEvents)
+    return () => {
+      window.removeEventListener('hivex-clubs-updated', loadClubs)
+      window.removeEventListener('hivex-events-updated', loadEvents)
+    }
   }, [])
 
-  // Real HiveX clubs
-  const clubsList = clubs.map((club, index) => {
-    const match = backendClubs.find(
-      (b) => b.username === club.id || b.name?.toLowerCase() === club.name?.toLowerCase()
-    )
+  const themePalette = ['indigo', 'coral', 'purple', 'blue', 'yellow']
 
-    return {
-      ...club,
-      themeColor: [
-        'indigo',
-        'coral',
-        'purple',
-        'blue',
-        'yellow'
-      ][index],
-      membersCount: match?.members?.length || 0,
-      backendId: match?._id,
-      typeTag: 'Club',
-      isTall: index === 2
-    }
-  })
+  // Real HiveX clubs from DB (falls back to static seed only if backend is unavailable)
+  const clubsList = backendClubsLoaded
+    ? backendClubs.map((match, index) => ({
+        id: match.username || match._id,
+        name: match.name,
+        username: `@${match.username || match._id}`,
+        description: match.description || '',
+        icon: match.icon || '🎪',
+        themeColor: themePalette[index % themePalette.length],
+        membersCount: match.memberCount ?? match.members?.length ?? 0,
+        backendId: match._id,
+        typeTag: 'Club',
+        isTall: index === 2
+      }))
+    : clubs.map((club, index) => ({
+        ...club,
+        themeColor: themePalette[index % themePalette.length],
+        membersCount: 0,
+        typeTag: 'Club',
+        isTall: index === 2
+      }))
 
-  // Campus Events
-  const eventsList = [
+  const isFestEvent = (ev) => {
+    const text = `${ev.title || ''} ${ev.description || ''}`.toLowerCase()
+    return text.includes('fest') || text.includes('spandan')
+  }
+
+  // Campus Events (from DB when loaded; static fallback only if DB is unreachable or empty with no DB events)
+  const defaultEventsList = [
     {
       id: 'event-codesprint',
       name: 'CodeSprint 2026',
@@ -77,8 +113,36 @@ function Clubs() {
     }
   ]
 
+  const dbRegularEvents = backendEvents
+    .filter((ev) => !isFestEvent(ev))
+    .map((ev, index) => ({
+      id: ev.clubId?.username || ev._id,
+      name: ev.title,
+      description: ev.description || `${ev.clubId?.name || 'Campus'} event at ${ev.location || 'Campus'}`,
+      icon: ev.clubId?.icon || '📅',
+      themeColor: themePalette[index % themePalette.length],
+      membersCount: ev.date || 'Upcoming',
+      typeTag: 'Tournament'
+    }))
+
+  const eventsList = backendEventsLoaded ? dbRegularEvents : defaultEventsList
+
   // Campus Fests
+  const dbFestEvents = backendEvents
+    .filter((ev) => isFestEvent(ev))
+    .map((ev, index) => ({
+      id: ev.clubId?.username || 'spandan',
+      name: ev.title,
+      description: ev.description || 'Campus Fest event',
+      icon: ev.clubId?.icon || '🎉',
+      themeColor: themePalette[(index + 2) % themePalette.length],
+      membersCount: ev.date || '',
+      typeTag: 'Annual Fest',
+      isTall: index === 0
+    }))
+
   const festsList = [
+    ...dbFestEvents,
     {
       id: 'spandan',
       name: 'Spandan',

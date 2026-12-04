@@ -1,6 +1,7 @@
 const sendError = require('../utils/sendError')
 const Query = require('../models/Query')
 const Club = require('../models/Club')
+const User = require('../models/User')
 const Notification = require('../models/Notification')
 
 // ==========================================
@@ -36,11 +37,26 @@ const createQuery = async (req, res) => {
         studentId: club.adminId,
         clubId: club._id,
         type: 'query',
-        title: 'New question from a student',
+        title: `New student question for ${club.name}`,
         description: `${req.user.name} asked: "${question.trim().slice(0, 120)}"`,
         queryId: query._id,
         isRead: false
       })
+    } else {
+      const superAdmins = await User.find({ role: 'super-admin' }).select('_id')
+      if (superAdmins.length > 0) {
+        await Notification.insertMany(
+          superAdmins.map((sa) => ({
+            studentId: sa._id,
+            clubId: club._id,
+            type: 'query',
+            title: `New student question for ${club.name}`,
+            description: `${req.user.name} asked: "${question.trim().slice(0, 120)}"`,
+            queryId: query._id,
+            isRead: false
+          }))
+        )
+      }
     }
 
     const populatedQuery = await Query.findById(query._id)
@@ -160,14 +176,14 @@ const replyToQuery = async (req, res) => {
     await query.save()
 
     await Notification.create({
-  studentId: query.studentId,
-  clubId: query.clubId,
-  type: 'query',
-  title: 'Club replied to your question',
-  description: `The club replied to your question: "${reply.trim()}"`,
-  queryId: query._id,
-  isRead: false
-})
+      studentId: query.studentId,
+      clubId: query.clubId,
+      type: 'query',
+      title: `${club.name} replied to your question`,
+      description: `${club.name} replied: "${reply.trim()}"`,
+      queryId: query._id,
+      isRead: false
+    })
 
     const updatedQuery = await Query.findById(query._id)
       .populate('studentId', 'name email rollNumber year division')

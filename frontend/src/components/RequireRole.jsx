@@ -7,7 +7,12 @@ function RequireRole({ roles, children }) {
   const location = useLocation()
 
   if (!isUserLoggedIn()) {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />
+    const loginPath = location.pathname.startsWith('/super-admin')
+      ? '/super-admin/login'
+      : location.pathname.startsWith('/club-admin')
+      ? '/club-admin/login'
+      : '/login'
+    return <Navigate to={loginPath} replace state={{ from: location.pathname }} />
   }
 
   const student = getLoggedInStudent()

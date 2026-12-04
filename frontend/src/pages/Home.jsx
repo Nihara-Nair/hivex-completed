@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { clubs } from '../data/clubs'
-import { postsApi } from '../services/api'
+import { clubsApi, eventsApi, postsApi } from '../services/api'
 import { getLoggedInStudent } from '../utils/auth'
 import PostCard from '../components/PostCard'
 import LiveScoreWidget from '../components/LiveScoreWidget'
@@ -263,12 +263,33 @@ function Home({ onRegister }) {
     return [...collected, ...defaultPosts]
   })
 
-  // Fetch backend posts and merge with default feed
+  const [backendEvents, setBackendEvents] = useState(null)
+
+  // Fetch backend posts, clubs, and events and sync with feed
   useEffect(() => {
     const fetchBackendPosts = async () => {
       try {
-        const backendPosts = await postsApi.getAll()
-        if (Array.isArray(backendPosts) && backendPosts.length > 0) {
+        const [backendPosts, backendClubs, fetchedEvents] = await Promise.all([
+          postsApi.getAll().catch(() => null),
+          clubsApi.getAll().catch(() => null),
+          eventsApi.getAll().catch(() => null)
+        ])
+
+        if (Array.isArray(fetchedEvents)) {
+          setBackendEvents(
+            fetchedEvents.map((ev) => ({
+              id: ev._id,
+              date: ev.date || 'TBA',
+              month: '',
+              category: ev.clubId?.name?.toUpperCase() || 'EVENT',
+              title: ev.title,
+              time: ev.time || 'TBA',
+              location: ev.location || 'Campus'
+            }))
+          )
+        }
+
+        if (Array.isArray(backendPosts)) {
           const student = getLoggedInStudent()
           const currentUserId = student?.id || student?._id
 
@@ -319,8 +340,29 @@ function Home({ onRegister }) {
             }
           })
 
+          // Hide hardcoded posts for seed clubs that were deleted from the database
+          const deletedSeedClubs = Array.isArray(backendClubs)
+            ? clubs.filter(
+                (sc) =>
+                  !backendClubs.some(
+                    (bc) =>
+                      bc.username === sc.id ||
+                      bc.name?.toLowerCase() === sc.name?.toLowerCase()
+                  )
+              )
+            : []
+
           setPosts((prev) => {
-            const defaultOnly = prev.filter((p) => typeof p.id === 'string' && p.id.startsWith('feed-'))
+            const defaultOnly = prev
+              .filter((p) => typeof p.id === 'string' && p.id.startsWith('feed-'))
+              .filter(
+                (p) =>
+                  !deletedSeedClubs.some(
+                    (dc) =>
+                      dc.name?.toLowerCase() === p.author?.toLowerCase() ||
+                      p.username?.toLowerCase().includes(dc.id.toLowerCase())
+                  )
+              )
             return [...mapped, ...defaultOnly]
           })
         }
@@ -337,9 +379,13 @@ function Home({ onRegister }) {
 
     window.addEventListener('storage', handleStorage)
     window.addEventListener('hivex-post-created', handleStorage)
+    window.addEventListener('hivex-clubs-updated', handleStorage)
+    window.addEventListener('hivex-events-updated', handleStorage)
     return () => {
       window.removeEventListener('storage', handleStorage)
       window.removeEventListener('hivex-post-created', handleStorage)
+      window.removeEventListener('hivex-clubs-updated', handleStorage)
+      window.removeEventListener('hivex-events-updated', handleStorage)
     }
   }, [])
 
@@ -515,11 +561,11 @@ function Home({ onRegister }) {
           </div>
 
           <div className="important-events-list">
-            {importantEvents.map((event) => (
+            {(backendEvents !== null ? backendEvents : importantEvents).map((event) => (
               <div key={event.id} className="important-event-item">
                 <div className="important-event-date">
                   <span className="event-date-number">{event.date}</span>
-                  <span className="event-date-month">{event.month}</span>
+                  {event.month && <span className="event-date-month">{event.month}</span>}
                 </div>
 
                 <div className="important-event-details">

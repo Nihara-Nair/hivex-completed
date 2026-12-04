@@ -42,7 +42,9 @@ function AppContent() {
 
   const isAuthPage =
     location.pathname === '/login' ||
-    location.pathname === '/register'
+    location.pathname === '/register' ||
+    location.pathname === '/club-admin/login' ||
+    location.pathname === '/super-admin/login'
 
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
   const [isJoinModalOpen, setIsJoinModalOpen] = useState(false)
@@ -95,7 +97,17 @@ function AppContent() {
         {/* AUTHENTICATION */}
         <Route
           path="/login"
-          element={<Login />}
+          element={<Login portal="student" />}
+        />
+
+        <Route
+          path="/club-admin/login"
+          element={<Login portal="club-admin" />}
+        />
+
+        <Route
+          path="/super-admin/login"
+          element={<Login portal="super-admin" />}
         />
 
         <Route

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { clubs as defaultClubs } from '../data/clubs'
-import { adminApi, clubsApi, postsApi } from '../services/api'
+import { adminApi, clubsApi, eventsApi, postsApi } from '../services/api'
 import { getLoggedInStudent, isUserLoggedIn } from '../utils/auth'
 import './SuperAdmin.css'
 
@@ -90,8 +90,9 @@ function SuperAdmin() {
     }
   ])
 
-  // State: Clubs List
+  // State: Clubs List & Events List
   const [clubsList, setClubsList] = useState(defaultClubs)
+  const [eventsList, setEventsList] = useState([])
 
   // State: Posts & Announcements Published
   const [publishedPosts, setPublishedPosts] = useState([
@@ -167,11 +168,12 @@ function SuperAdmin() {
       if (!isUserLoggedIn() || loggedUser?.role !== 'super-admin') return
 
       try {
-        const [stats, users, clubsWithAdmins, allPosts] = await Promise.all([
+        const [stats, users, clubsWithAdmins, allPosts, allEvents] = await Promise.all([
           adminApi.getDashboardStats().catch(() => null),
           adminApi.getUsers().catch(() => []),
           adminApi.getClubsWithAdmins().catch(() => []),
-          postsApi.getAll().catch(() => [])
+          postsApi.getAll().catch(() => []),
+          eventsApi.getAll().catch(() => [])
         ])
 
         if (!isMounted) return
@@ -184,7 +186,7 @@ function SuperAdmin() {
           setUsersList(users)
         }
 
-        if (Array.isArray(clubsWithAdmins) && clubsWithAdmins.length > 0) {
+        if (Array.isArray(clubsWithAdmins)) {
           const mappedClubs = clubsWithAdmins.map((c) => ({
             id: c.username || c._id,
             backendId: c._id,
@@ -210,6 +212,10 @@ function SuperAdmin() {
               status: 'Active'
             }))
           setActiveAdmins(realAdmins)
+        }
+
+        if (Array.isArray(allEvents)) {
+          setEventsList(allEvents)
         }
 
         if (Array.isArray(allPosts)) {
@@ -403,7 +409,8 @@ function SuperAdmin() {
       }
     }
     setPublishedPosts(publishedPosts.filter((p) => p.id !== post.id))
-    showToast('Post removed.')
+    window.dispatchEvent(new Event('hivex-post-created'))
+    showToast('Post removed from database and feed.')
   }
 
   // Handle Publish Post with Media (Images & Videos)
@@ -493,6 +500,7 @@ function SuperAdmin() {
       actionText: '',
       actionUrl: ''
     })
+    window.dispatchEvent(new Event('hivex-post-created'))
     showToast('Post published successfully across campus!')
   }
 
@@ -524,6 +532,7 @@ function SuperAdmin() {
           }
           setClubsList([...clubsList, created])
           setNewClubForm({ id: '', name: '', username: '', icon: '🚀', description: '' })
+          window.dispatchEvent(new Event('hivex-clubs-updated'))
           showToast(`New Club "${created.name}" created in database!`)
           return
         }
@@ -541,6 +550,108 @@ function SuperAdmin() {
     setClubsList([...clubsList, clubObj])
     setNewClubForm({ id: '', name: '', username: '', icon: '🚀', description: '' })
     showToast(`New Club "${clubObj.name}" created successfully!`)
+  }
+
+  // Handle Edit Club Info (Database synced)
+  const handleEditClub = async (club) => {
+    const newName = window.prompt('Update Club Name:', club.name)
+    if (newName === null || !newName.trim()) return
+    const newDesc = window.prompt('Update Club Description:', club.description || '')
+    if (newDesc === null) return
+
+    if (club.backendId && loggedUser?.role === 'super-admin') {
+      try {
+        const res = await clubsApi.update(club.backendId, {
+          name: newName.trim(),
+          description: newDesc.trim()
+        })
+        if (res?.club) {
+          setClubsList((prev) =>
+            prev.map((c) =>
+              c.id === club.id
+                ? { ...c, name: res.club.name, description: res.club.description }
+                : c
+            )
+          )
+          window.dispatchEvent(new Event('hivex-clubs-updated'))
+          showToast(`Updated "${res.club.name}" in database!`)
+          return
+        }
+      } catch (err) {
+        showToast(err?.message || 'Failed to update club.')
+        return
+      }
+    }
+
+    setClubsList((prev) =>
+      prev.map((c) =>
+        c.id === club.id ? { ...c, name: newName.trim(), description: newDesc.trim() } : c
+      )
+    )
+    showToast(`Updated "${newName.trim()}".`)
+  }
+
+  // Handle Delete Club (Database + Frontend + Member Notifications)
+  const handleDeleteClub = async (club) => {
+    if (!window.confirm(`Delete "${club.name}" permanently from database? All its posts, events, and registrations will be removed and club members will be notified.`)) {
+      return
+    }
+
+    if (club.backendId && loggedUser?.role === 'super-admin') {
+      try {
+        await clubsApi.delete(club.backendId)
+      } catch (err) {
+        showToast(err?.message || 'Failed to delete club from server.')
+        return
+      }
+    }
+
+    setClubsList((prev) => prev.filter((c) => c.id !== club.id))
+    setActiveAdmins((prev) =>
+      prev.filter((a) => a.clubBackendId !== club.backendId && a.assignedClub !== club.name)
+    )
+    setPublishedPosts((prev) => prev.filter((p) => p.targetClub !== club.name))
+    setEventsList((prev) =>
+      prev.filter((ev) => ev.clubId?._id !== club.backendId && ev.clubId !== club.backendId)
+    )
+    setDashboardStats((prev) =>
+      prev ? { ...prev, totalClubs: Math.max(0, (prev.totalClubs || 1) - 1) } : prev
+    )
+
+    // Clean localStorage caches for the deleted club
+    try {
+      localStorage.removeItem(`hivex-club-posts-${club.id}`)
+      localStorage.removeItem(`hivex-att-events-${club.id}`)
+      localStorage.removeItem(`hivex-club-members-${club.id}`)
+      localStorage.removeItem(`hivex-attendance-${club.id}`)
+      const joined = JSON.parse(localStorage.getItem('hivex-joined-clubs') || '[]')
+      localStorage.setItem(
+        'hivex-joined-clubs',
+        JSON.stringify(joined.filter((id) => id !== club.id && id !== club.backendId))
+      )
+    } catch {}
+
+    window.dispatchEvent(new Event('hivex-clubs-updated'))
+    window.dispatchEvent(new Event('hivex-events-updated'))
+    window.dispatchEvent(new Event('hivex-post-created'))
+    showToast(`Deleted "${club.name}" from database and notified its members.`)
+  }
+
+  // Handle Delete Event / Fest from Database
+  const handleDeleteEvent = async (ev) => {
+    if (!window.confirm(`Delete event "${ev.title}" from database and student views?`)) return
+
+    try {
+      await eventsApi.delete(ev._id)
+      setEventsList((prev) => prev.filter((item) => item._id !== ev._id))
+      setDashboardStats((prev) =>
+        prev ? { ...prev, totalEvents: Math.max(0, (prev.totalEvents || 1) - 1) } : prev
+      )
+      window.dispatchEvent(new Event('hivex-events-updated'))
+      showToast(`Deleted "${ev.title}" from database.`)
+    } catch (err) {
+      showToast(err?.message || 'Failed to delete event from server.')
+    }
   }
 
   return (
@@ -1138,18 +1249,45 @@ function SuperAdmin() {
                 </div>
 
                 <div className="admin-actions">
-                  <button className="sa-action-btn edit" onClick={() => showToast(`Editing settings for ${club.name}`)}>
+                  <button className="sa-action-btn edit" onClick={() => handleEditClub(club)}>
                     ✏️ Edit Club Info
                   </button>
-                  <button className="sa-action-btn delete" onClick={() => {
-                    setClubsList(clubsList.filter((c) => c.id !== club.id))
-                    showToast(`Removed ${club.name} from clubs list.`)
-                  }}>
+                  <button className="sa-action-btn delete" onClick={() => handleDeleteClub(club)}>
                     🗑️ Delete Club
                   </button>
                 </div>
               </div>
             ))}
+          </section>
+
+          {/* Active Events & Fests List (Database) */}
+          <section className="sa-section-card">
+            <div className="sa-section-header">
+              <h2>📅 Campus Events & Fests in Database ({eventsList.length})</h2>
+            </div>
+
+            {eventsList.length === 0 ? (
+              <p style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                No events or fests currently stored in the database.
+              </p>
+            ) : (
+              eventsList.map((ev) => (
+                <div key={ev._id} className="admin-item-card">
+                  <div>
+                    <span className="admin-club-tag">{ev.clubId?.name || 'Campus Event'}</span>
+                    <h3 style={{ margin: '6px 0 2px 0' }}>{ev.title}</h3>
+                    <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '13px' }}>
+                      📅 {ev.date} {ev.time ? `• ⏰ ${ev.time}` : ''} {ev.location ? `• 📍 ${ev.location}` : ''}
+                    </p>
+                  </div>
+                  <div className="admin-actions">
+                    <button className="sa-action-btn delete" onClick={() => handleDeleteEvent(ev)}>
+                      🗑️ Delete Event
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
           </section>
         </div>
       )}

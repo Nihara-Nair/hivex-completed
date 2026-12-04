@@ -89,7 +89,7 @@ function NotificationsModal({ isOpen, onClose }) {
               })
             : 'Recently',
           unread: !n.isRead,
-          type: n.queryId ? 'club-reply' : n.type || 'club-announcement',
+          type: n.queryId?.reply ? 'club-reply' : n.type || 'club-announcement',
           desc: n.description || '',
           question: n.queryId?.question || '',
           reply: n.queryId?.reply || ''

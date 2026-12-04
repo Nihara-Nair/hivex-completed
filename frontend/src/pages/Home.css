@@ -12,9 +12,9 @@
   display: grid;
 
   grid-template-columns:
-    250px
-    minmax(500px, 1fr)
-    380px;
+    285px
+    minmax(480px, 1fr)
+    360px;
 
   gap: 24px;
 
@@ -30,11 +30,15 @@
 .category-sidebar {
   position: sticky;
   top: 10px;
-  height: calc(100vh - 80px);
+  height: calc(100vh - 78px);
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  overflow: hidden;
+  gap: 14px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 6px;
+  padding-bottom: 95px;
+  scrollbar-width: thin;
   align-self: start;
 }
 
@@ -44,18 +48,16 @@
 }
 
 .sidebar-category-scroll-container {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  scrollbar-width: thin;
+  flex: 1 0 auto;
+  min-height: 360px;
+  overflow: visible;
   padding: 2px 2px 20px 2px;
 }
 
 .sidebar-category-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   background: transparent;
   padding: 2px 0;
 }
@@ -67,12 +69,12 @@
   width: 100%;
   display: flex;
   align-items: center;
-  padding: 11px 14px;
+  padding: 13px 16px;
   border-radius: var(--radius-md);
   border: 2px solid var(--text-dark);
   background: var(--surface);
   font-weight: 700;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-dark);
   box-shadow: 3px 3px 0 var(--text-dark);
   white-space: nowrap;
@@ -833,9 +835,9 @@
 
   .home-layout {
     grid-template-columns:
-      190px
-      minmax(420px, 1fr)
-      300px;
+      230px
+      minmax(400px, 1fr)
+      290px;
 
     gap:
       16px;
@@ -900,6 +902,23 @@
 
     width:
       100%;
+
+    height:
+      auto;
+
+    overflow:
+      visible;
+
+    padding-bottom:
+      0;
+  }
+
+  .sidebar-category-scroll-container {
+    min-height:
+      auto;
+
+    padding:
+      0;
   }
 
 
@@ -996,16 +1015,8 @@
 }
 
 /* =========================
-   HOME SIDEBAR - EXTRA ITEMS
+   HOME SIDEBAR SCROLLBAR
 ========================= */
-
-.category-sidebar {
-  overflow-y: auto;
-  overflow-x: hidden;
-  max-height: calc(100vh - 190px);
-  padding-bottom: 30px;
-  scrollbar-width: thin;
-}
 
 .category-sidebar::-webkit-scrollbar {
   width: 6px;

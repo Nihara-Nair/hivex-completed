@@ -11,9 +11,10 @@ import './ClubPage.css'
 function ClubPage({ onRegister }) {
   const { clubId } = useParams()
 
-  const club = clubs.find((item) => item.id === clubId || item.username === `@${clubId}`)
+  const seedClub = clubs.find((item) => item.id === clubId || item.username === `@${clubId}`)
 
   const [backendClub, setBackendClub] = useState(null)
+  const [backendLoaded, setBackendLoaded] = useState(false)
   const [isAskClubOpen, setIsAskClubOpen] = useState(false)
   const [authModal, setAuthModal] = useState({
     isOpen: false,
@@ -65,11 +66,12 @@ function ClubPage({ onRegister }) {
       try {
         const allClubs = await clubsApi.getAll()
         if (Array.isArray(allClubs)) {
+          setBackendLoaded(true)
           const match = allClubs.find(
             (c) =>
               c.username === clubId ||
               c._id === clubId ||
-              (club && c.name?.toLowerCase() === club.name?.toLowerCase())
+              (seedClub && c.name?.toLowerCase() === seedClub.name?.toLowerCase())
           )
 
           if (match) {
@@ -86,7 +88,7 @@ function ClubPage({ onRegister }) {
 
             // Fetch club posts from backend
             const clubPosts = await postsApi.getByClub(match._id).catch(() => [])
-            if (Array.isArray(clubPosts) && clubPosts.length > 0) {
+            if (Array.isArray(clubPosts)) {
               const mappedPosts = clubPosts.map((p) => ({
                 id: p._id,
                 title: p.title,
@@ -109,7 +111,7 @@ function ClubPage({ onRegister }) {
 
             // Fetch club events from backend
             const events = await eventsApi.getByClub(match._id).catch(() => [])
-            if (Array.isArray(events) && events.length > 0) {
+            if (Array.isArray(events)) {
               const mappedEvents = events.map((e) => ({
                 id: e._id,
                 title: e.title,
@@ -129,6 +131,8 @@ function ClubPage({ onRegister }) {
               }))
               setBackendEvents(mappedEvents)
             }
+          } else {
+            setBackendClub(null)
           }
         }
       } catch (err) {
@@ -145,8 +149,30 @@ function ClubPage({ onRegister }) {
     loadLocal()
 
     window.addEventListener('storage', loadLocal)
-    return () => window.removeEventListener('storage', loadLocal)
+    window.addEventListener('hivex-clubs-updated', loadBackendClubData)
+    window.addEventListener('hivex-events-updated', loadBackendClubData)
+    window.addEventListener('hivex-post-created', loadBackendClubData)
+    return () => {
+      window.removeEventListener('storage', loadLocal)
+      window.removeEventListener('hivex-clubs-updated', loadBackendClubData)
+      window.removeEventListener('hivex-events-updated', loadBackendClubData)
+      window.removeEventListener('hivex-post-created', loadBackendClubData)
+    }
   }, [clubId])
+
+  const club = backendClub
+    ? {
+        id: backendClub.username || backendClub._id,
+        name: backendClub.name,
+        username: `@${backendClub.username || backendClub._id}`,
+        icon: backendClub.icon || seedClub?.icon || '🎪',
+        category: backendClub.category || seedClub?.category || 'general',
+        description: backendClub.description || seedClub?.description || '',
+        posts: seedClub?.posts || []
+      }
+    : backendLoaded
+    ? null
+    : seedClub
 
   if (!club) {
     return (

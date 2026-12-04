@@ -121,6 +121,8 @@ export const clubsApi = {
   join: (clubId) => apiFetch(`/clubs/${clubId}/join`, { method: 'POST' }),
   leave: (clubId) => apiFetch(`/clubs/${clubId}/leave`, { method: 'DELETE' }),
   create: (data) => apiFetch('/clubs', { method: 'POST', body: data }),
+  update: (id, data) => apiFetch(`/clubs/${id}`, { method: 'PUT', body: data }),
+  delete: (id) => apiFetch(`/clubs/${id}`, { method: 'DELETE' }),
   assignAdmin: (clubId, adminId) => apiFetch(`/clubs/${clubId}/assign-admin`, { method: 'POST', body: { adminId } }),
   removeAdmin: (clubId) => apiFetch(`/clubs/${clubId}/remove-admin`, { method: 'DELETE' })
 }
@@ -233,5 +235,6 @@ export const adminApi = {
   getUsers: () => apiFetch('/admin/users'),
   getClubsWithAdmins: () => apiFetch('/admin/clubs'),
   getDashboardStats: () => apiFetch('/admin/dashboard'),
-  updateUserRole: (userId, role) => apiFetch(`/admin/users/${userId}/role`, { method: 'PUT', body: { role } })
+  updateUserRole: (userId, role) => apiFetch(`/admin/users/${userId}/role`, { method: 'PUT', body: { role } }),
+  deleteUser: (userId) => apiFetch(`/admin/users/${userId}`, { method: 'DELETE' })
 }

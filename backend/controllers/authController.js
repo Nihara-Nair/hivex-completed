@@ -110,9 +110,17 @@ const loginUser = async (req, res) => {
       })
     }
 
-    // Find user
+    // Find user by email (with or without leading @) or roll number
+    const identifier = String(email).trim()
+    const lower = identifier.toLowerCase()
+    const cleanEmail = lower.replace(/^@+/, '')
+    const escaped = identifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     const user = await User.findOne({
-      email: email.toLowerCase().trim()
+      $or: [
+        { email: lower },
+        { email: `@${cleanEmail}` },
+        { rollNumber: new RegExp(`^${escaped}$`, 'i') }
+      ]
     })
 
     if (!user) {
