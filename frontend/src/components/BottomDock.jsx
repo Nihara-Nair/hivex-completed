@@ -37,12 +37,22 @@ function BottomDock({ onOpenNotifications, onOpenCalendar }) {
       }
     }
 
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        checkUnread()
+      }
+    }
+
     checkUnread()
     const unsubscribeAuth = onAuthStateChange(checkUnread)
+    window.addEventListener('focus', checkUnread)
+    document.addEventListener('visibilitychange', handleVisibility)
     window.addEventListener('hivex-notifications-updated', checkUnread)
 
     return () => {
       unsubscribeAuth()
+      window.removeEventListener('focus', checkUnread)
+      document.removeEventListener('visibilitychange', handleVisibility)
       window.removeEventListener('hivex-notifications-updated', checkUnread)
     }
   }, [location.pathname])

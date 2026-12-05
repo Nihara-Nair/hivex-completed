@@ -9,6 +9,10 @@ const {
   joinClub,
   leaveClub,
   getMyClubs,
+  getMyJoinRequests,
+  getClubJoinRequests,
+  respondToJoinRequest,
+  removeClubMember,
   updateClub,
   deleteClub
 } = require('../controllers/clubController')
@@ -27,7 +31,26 @@ router.get('/', protect.optional, getClubs)
 // Get clubs joined by logged-in student
 router.get('/my', protect, getMyClubs)
 
-// Student: join a club
+// Student: get own club join requests
+router.get('/join-requests/my', protect, getMyJoinRequests)
+
+// Club Admin / Super Admin: accept or reject a join request
+router.put(
+  '/join-requests/:requestId',
+  protect,
+  authorizeRoles('club-admin', 'super-admin'),
+  respondToJoinRequest
+)
+
+// Club Admin / Super Admin: list join requests for a club
+router.get(
+  '/:clubId/join-requests',
+  protect,
+  authorizeRoles('club-admin', 'super-admin'),
+  getClubJoinRequests
+)
+
+// Student: request to join a club
 router.post(
   '/:clubId/join',
   protect,
@@ -41,6 +64,14 @@ router.delete(
   protect,
   authorizeRoles('student'),
   leaveClub
+)
+
+// Club Admin / Super Admin: remove a member from a club
+router.delete(
+  '/:clubId/members/:userId',
+  protect,
+  authorizeRoles('club-admin', 'super-admin'),
+  removeClubMember
 )
 
 // Super Admin: assign club admin

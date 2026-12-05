@@ -22,6 +22,7 @@ const notificationSchema = new mongoose.Schema(
         'registration',
         'query',
         'lost-found',
+        'membership',
         'general'
       ],
       required: true
@@ -48,6 +49,12 @@ const notificationSchema = new mongoose.Schema(
     queryId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Query',
+      default: null
+    },
+
+    joinRequestId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'ClubJoinRequest',
       default: null
     },
 

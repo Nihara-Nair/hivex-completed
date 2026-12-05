@@ -24,16 +24,23 @@ function MyRegistrations({ isOpen, onClose }) {
         const backendItems = (backendList || []).map((r) => ({
           id: r._id,
           backendId: r._id,
-          clubName: r.clubId?.name || 'Club Event',
-          eventName: r.eventId?.title || 'Campus Event',
-          registrationType: 'single',
+          clubName: r.clubId?.name || 'HiveX Administration',
+          eventName:
+            r.eventId?.title ||
+            r.postId?.title ||
+            (r.postId?.content ? r.postId.content.slice(0, 60) : 'Campus Registration'),
+          registrationType: r.registrationType || 'single',
           status: r.status || 'pending',
           submittedAt: r.createdAt,
           name: r.name,
           rollNumber: r.rollNumber,
           email: r.email,
           year: r.year,
-          className: r.division
+          className: r.className || r.division,
+          teamName: r.teamName || null,
+          teamMembers: Array.isArray(r.teamMembers) && r.teamMembers.length > 0 ? r.teamMembers : null,
+          ticketCount: r.registrationType === 'ticket' ? r.ticketCount : null,
+          passCategory: r.passCategory || ''
         }))
 
         // Merge: keep all backend items, add local-only items that don't match any backend item

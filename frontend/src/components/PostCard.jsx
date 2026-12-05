@@ -7,8 +7,11 @@ import './PostCard.css'
 function PostCard({
   id,
   author,
+  authorSublabel = '',
+  clubIcon = '',
   username,
   time,
+  title = '',
   content,
   likes = 0,
   comments = 0,
@@ -26,13 +29,19 @@ function PostCard({
   eventTime = '',
   eventLocation = '',
   isRegistrationClosed = false,
-  registrationType = 'single',
+  isAlreadyRegistered = false,
+  myRegistrationStatus = '',
+  registrationsCount = 0,
+  canManage = false,
   onRegister,
+  onPostUpdated,
+  onPostDeleted,
   isLiked = false
 }) {
   const postKey = `${author}-${content}`
   const isMongoId = typeof id === 'string' && /^[0-9a-fA-F]{24}$/.test(id)
   const currentStudent = getLoggedInStudent()
+  const currentUserId = currentStudent?._id || currentStudent?.id
   const isSuperAdmin = currentStudent?.role === 'super-admin'
 
   // Auth gate modal state
@@ -40,6 +49,10 @@ function PostCard({
     isOpen: false,
     actionName: ''
   })
+
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [managingPost, setManagingPost] = useState(false)
+  const [localClosedOverride, setLocalClosedOverride] = useState(null)
 
   const [liked, setLiked] = useState(() => {
     if (isLiked) return true
@@ -49,13 +62,13 @@ function PostCard({
     return savedLikes.includes(id || postKey)
   })
 
-  const [likesCount, setLikesCount] = useState(() => {
-    return likes
-  })
+  const [likesCount, setLikesCount] = useState(() => likes)
 
   const [showComments, setShowComments] = useState(false)
+  const [commentsLoaded, setCommentsLoaded] = useState(!isMongoId)
 
   const [commentList, setCommentList] = useState(() => {
+    if (isMongoId) return []
     const savedComments = JSON.parse(
       localStorage.getItem('hivex-comments') || '{}'
     )
@@ -104,7 +117,7 @@ function PostCard({
     if (showComments && isMongoId) {
       commentsApi.getByPost(id)
         .then((data) => {
-          if (Array.isArray(data) && data.length > 0) {
+          if (Array.isArray(data)) {
             setCommentList(
               data.map((c) => ({
                 id: c._id,
@@ -113,6 +126,7 @@ function PostCard({
                 userId: c.userId?._id
               }))
             )
+            setCommentsLoaded(true)
           }
         })
         .catch((err) => {
@@ -121,20 +135,58 @@ function PostCard({
     }
   }, [showComments, id, isMongoId])
 
-  // Check if registrations are marked closed by Admin in localStorage
+  // Check if registrations are marked closed in DB or localStorage
   const checkIsClosed = () => {
+    if (localClosedOverride !== null) return localClosedOverride
     if (isRegistrationClosed) return true
     try {
       const closedList = JSON.parse(
         localStorage.getItem('hivex-closed-events') || '[]'
       )
-      return closedList.includes(id) || closedList.includes(postKey) || closedList.includes(content)
+      return (
+        closedList.includes(id) ||
+        closedList.includes(postKey) ||
+        closedList.includes(content) ||
+        (title && closedList.includes(title))
+      )
     } catch {
       return false
     }
   }
 
   const isClosed = checkIsClosed()
+
+  const handleToggleClose = async () => {
+    if (!isMongoId || managingPost) return
+    try {
+      setManagingPost(true)
+      const res = await postsApi.toggleClose(id)
+      const nextClosed = Boolean(res?.isClosed)
+      setLocalClosedOverride(nextClosed)
+      setMenuOpen(false)
+      if (onPostUpdated) onPostUpdated(id, { isClosed: nextClosed })
+    } catch (err) {
+      alert(err?.message || 'Failed to update registration status.')
+    } finally {
+      setManagingPost(false)
+    }
+  }
+
+  const handleDeletePost = async () => {
+    if (!isMongoId || managingPost) return
+    if (!window.confirm('Delete this post permanently?')) return
+    try {
+      setManagingPost(true)
+      await postsApi.delete(id)
+      setMenuOpen(false)
+      if (onPostDeleted) onPostDeleted(id)
+      window.dispatchEvent(new Event('hivex-post-created'))
+    } catch (err) {
+      alert(err?.message || 'Failed to delete post.')
+    } finally {
+      setManagingPost(false)
+    }
+  }
 
   // Like with Auth Check
   const handleLike = async () => {
@@ -370,16 +422,16 @@ function PostCard({
       return
     }
 
-    if (isMongoId) {
-      try {
-        await savedItemsApi.save('event', id)
-        setEventSaved(true)
-        alert('📅 Event added to your HiveX calendar!')
-        return
-      } catch (err) {
-        // If already saved or other error, fallback to local storage
+      if (isMongoId) {
+        try {
+          await savedItemsApi.save('event', id)
+          setEventSaved(true)
+          alert('📅 Event added to your HiveX calendar!')
+          return
+        } catch {
+          // If already saved or other error, fallback to local storage
+        }
       }
-    }
 
     const savedEvents = JSON.parse(
       localStorage.getItem('hivex-calendar-events') || '[]'
@@ -410,6 +462,11 @@ function PostCard({
 
   // Handle Register / CTA Click with Auth Check & Full Slot Check
   const handleActionClick = () => {
+    if (isAlreadyRegistered) {
+      alert(`✅ You have already registered for this (${myRegistrationStatus || 'pending'} review). Check Profile → My Registrations for updates.`)
+      return
+    }
+
     if (isClosed) {
       alert(`⚠️ Registrations for this event are currently full / closed by the ${author} administration.`)
       return
@@ -430,6 +487,10 @@ function PostCard({
     }
   }
 
+  const finalVideo = videoSrc || videoUrl || video
+  const finalImage = imageSrc || imageUrl || image
+  const displayCommentCount = commentsLoaded ? commentList.length : comments
+
   return (
     <article className="post-card fade-in">
       {/* AUTH GATE MODAL */}
@@ -443,24 +504,74 @@ function PostCard({
       <div className="post-header">
         <div className="author-section">
           <div className={`author-avatar-circle cat-${clubCategory}`}>
-            <span>{author.charAt(0)}</span>
+            <span>{clubIcon || author.charAt(0)}</span>
           </div>
 
           <div className="author-info">
             <h3 className="club-name">{author}</h3>
             <span className="post-meta">
               {username} • {time}
+              {authorSublabel ? ` • ${authorSublabel}` : ''}
             </span>
           </div>
         </div>
 
-        <button className="more-options-btn" aria-label="More options">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-            <circle cx="12" cy="5" r="2.2" />
-            <circle cx="12" cy="12" r="2.2" />
-            <circle cx="12" cy="19" r="2.2" />
-          </svg>
-        </button>
+        <div className="post-options-wrap">
+          <button
+            type="button"
+            className="more-options-btn"
+            aria-label="More options"
+            onClick={() => setMenuOpen((prev) => !prev)}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+              <circle cx="12" cy="5" r="2.2" />
+              <circle cx="12" cy="12" r="2.2" />
+              <circle cx="12" cy="19" r="2.2" />
+            </svg>
+          </button>
+
+          {menuOpen && (
+            <div className="post-options-menu pop-in">
+              {canManage && isMongoId && (actionText || type === 'volunteer' || type === 'event' || type === 'registration') && (
+                <button
+                  type="button"
+                  onClick={handleToggleClose}
+                  disabled={managingPost}
+                >
+                  {isClosed ? '🔓 Reopen Registrations' : '🔒 Close Registrations'}
+                </button>
+              )}
+              {canManage && isMongoId && (
+                <button
+                  type="button"
+                  className="danger"
+                  onClick={handleDeletePost}
+                  disabled={managingPost}
+                >
+                  🗑️ Delete Post
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false)
+                  handleShare()
+                }}
+              >
+                🔗 Share Post
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false)
+                  handleSave()
+                }}
+              >
+                {saved ? '☆ Remove Bookmark' : '⭐ Save Post'}
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Post Type Badge */}
@@ -468,14 +579,20 @@ function PostCard({
         <div className="post-type-badge-container">
           <span className={`post-type-chip ${type}`}>
             {type === 'announcement' && '📢 Announcement'}
-            {type === 'volunteer' && '🤝 Volunteers Required'}
+            {type === 'volunteer' && '🤝 Volunteer Registration'}
             {type === 'registration' && '📝 Registration Open'}
             {type === 'event' && '📅 Upcoming Event'}
+            {type === 'general' && '💬 Campus Post'}
             {type === 'information' && 'ℹ️ Info'}
           </span>
           {isClosed && (
             <span className="post-closed-badge">
-              🔒 Registrations Full
+              🔒 Registrations Closed
+            </span>
+          )}
+          {registrationsCount > 0 && (
+            <span className="post-reg-count-pill">
+              👥 {registrationsCount} Registered
             </span>
           )}
         </div>
@@ -483,13 +600,31 @@ function PostCard({
 
       {/* Post Content */}
       <div className="post-text-body">
-        <p>{content}</p>
+        {title && <h4 className="post-card-title">{title}</h4>}
+        <p className="post-card-description">{content}</p>
       </div>
+
+      {/* Schedule / Venue Metadata Strip */}
+      {(eventDate || eventTime || eventLocation) && (
+        <div className="post-schedule-strip">
+          {eventDate && <span>📅 {eventDate}</span>}
+          {eventTime && <span>⏰ {eventTime}</span>}
+          {eventLocation && <span>📍 {eventLocation}</span>}
+        </div>
+      )}
 
       {/* Action Button */}
       {actionText && (
         <div className="post-call-to-action">
-          {isClosed ? (
+          {isAlreadyRegistered ? (
+            <button
+              className="cta-link-button registered-btn"
+              onClick={handleActionClick}
+              title="You have already submitted a registration"
+            >
+              ✅ Registered ({myRegistrationStatus || 'Pending'})
+            </button>
+          ) : isClosed ? (
             <button
               className="cta-link-button closed-btn"
               onClick={handleActionClick}
@@ -502,47 +637,50 @@ function PostCard({
               className="cta-link-button"
               onClick={handleActionClick}
             >
-              {actionText.toLowerCase().includes('ticket') ? '🎟️' : actionText.toLowerCase().includes('team') ? '👥' : '⚡'}{' '}
+              {actionText.toLowerCase().includes('volunteer')
+                ? '🤝'
+                : actionText.toLowerCase().includes('ticket')
+                ? '🎟️'
+                : actionText.toLowerCase().includes('team')
+                ? '👥'
+                : '⚡'}{' '}
               {actionText} ➔
             </button>
           )}
         </div>
       )}
 
-      {/* Media: Image or Video */}
-      <div className="post-media-frame">
-        {(() => {
-          const finalVideo = videoSrc || videoUrl || video
-          const finalImage = imageSrc || imageUrl || image
-
-          if (finalVideo) {
-            const ytMatch = finalVideo.match(
-              /(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/
-            )
-            if (ytMatch) {
+      {/* Media: Image or Video (only shown when attached) */}
+      {(finalVideo || finalImage) && (
+        <div className="post-media-frame">
+          {(() => {
+            if (finalVideo) {
+              const ytMatch = finalVideo.match(
+                /(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/
+              )
+              if (ytMatch) {
+                return (
+                  <iframe
+                    className="post-video-iframe"
+                    src={`https://www.youtube.com/embed/${ytMatch[1]}`}
+                    title={`${author} video`}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                )
+              }
               return (
-                <iframe
-                  className="post-video-iframe"
-                  src={`https://www.youtube.com/embed/${ytMatch[1]}`}
-                  title={`${author} video`}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                />
+                <video
+                  src={finalVideo}
+                  controls
+                  className="post-video-content"
+                  preload="metadata"
+                >
+                  Your browser does not support the video tag.
+                </video>
               )
             }
-            return (
-              <video
-                src={finalVideo}
-                controls
-                className="post-video-content"
-                preload="metadata"
-              >
-                Your browser does not support the video tag.
-              </video>
-            )
-          }
 
-          if (finalImage) {
             return (
               <img
                 src={finalImage}
@@ -550,18 +688,9 @@ function PostCard({
                 className="post-image-content"
               />
             )
-          }
-
-          return (
-            <div className={`post-image-placeholder cat-bg-${clubCategory}`}>
-              <div className="placeholder-illustration">
-                <span className="placeholder-icon">🎨</span>
-                <span className="placeholder-text">{author} Event Banner</span>
-              </div>
-            </div>
-          )
-        })()}
-      </div>
+          })()}
+        </div>
+      )}
 
       {/* RSVP */}
       {type === 'event' && (
@@ -631,7 +760,7 @@ function PostCard({
           >
             <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
           </svg>
-          <span className="action-count">{commentList.length}</span>
+          <span className="action-count">{displayCommentCount}</span>
         </button>
 
         {/* Share */}
@@ -686,7 +815,7 @@ function PostCard({
                   <span className="comment-user">{c.user}: </span>
                   <span className="comment-text">{c.text}</span>
                 </div>
-                {isSuperAdmin && c.id && isMongoId && (
+                {(isSuperAdmin || (currentUserId && c.userId === currentUserId)) && c.id && isMongoId && (
                   <button
                     type="button"
                     onClick={() => handleDeleteComment(c.id)}
@@ -698,7 +827,7 @@ function PostCard({
                       cursor: 'pointer',
                       marginLeft: '8px'
                     }}
-                    title="Super Admin: Delete Comment"
+                    title="Delete Comment"
                   >
                     🗑️
                   </button>

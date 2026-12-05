@@ -33,12 +33,18 @@ function StudentProfile() {
   })
 
   const [myQueries, setMyQueries] = useState([])
+  const [myJoinedClubs, setMyJoinedClubs] = useState([])
+  const [myJoinRequests, setMyJoinRequests] = useState([])
 
   useEffect(() => {
     if (!isUserLoggedIn()) return
     queriesApi
       .getMy()
       .then((list) => Array.isArray(list) && setMyQueries(list))
+      .catch(() => {})
+    clubsApi
+      .getMyJoinRequests()
+      .then((list) => Array.isArray(list) && setMyJoinRequests(list))
       .catch(() => {})
   }, [])
 
@@ -93,6 +99,10 @@ function StudentProfile() {
           registrationsApi.getMy(),
           savedItemsApi.getMy()
         ])
+
+        setMyJoinedClubs(
+          myClubs.status === 'fulfilled' && Array.isArray(myClubs.value) ? myClubs.value : []
+        )
 
         setStats({
           joinedClubsCount: myClubs.status === 'fulfilled' && Array.isArray(myClubs.value) ? myClubs.value.length : 0,
@@ -401,6 +411,100 @@ function StudentProfile() {
           </div>
         </div>
 
+      </section>
+
+      {/* MY CLUB MEMBERSHIPS & JOIN REQUESTS */}
+      <section className="profile-main" style={{ maxWidth: '1100px', margin: '20px auto 0' }}>
+        <div className="profile-info-box">
+          <div className="profile-box-heading">
+            <span>🎪</span>
+            <h2>My Clubs & Join Requests</h2>
+          </div>
+
+          {myJoinedClubs.length === 0 && myJoinRequests.filter((r) => r.status !== 'accepted').length === 0 ? (
+            <p style={{ opacity: 0.7 }}>
+              You haven&apos;t joined any clubs yet. Explore <Link to="/clubs">All Campus Clubs</Link> to request membership.
+            </p>
+          ) : (
+            <div style={{ display: 'grid', gap: '12px' }}>
+              {myJoinedClubs.map((c) => (
+                <div
+                  key={c._id}
+                  style={{
+                    border: '1px solid #e5e7eb',
+                    borderRadius: '12px',
+                    padding: '12px 14px',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '8px',
+                    flexWrap: 'wrap'
+                  }}
+                >
+                  <Link
+                    to={`/clubs/${c.username || c._id}`}
+                    style={{ textDecoration: 'none', color: 'inherit', fontWeight: 700 }}
+                  >
+                    {c.icon || '🎪'} {c.name}
+                  </Link>
+                  <span
+                    style={{
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      padding: '2px 10px',
+                      borderRadius: '999px',
+                      background: '#dcfce7',
+                      color: '#166534'
+                    }}
+                  >
+                    ✓ Member
+                  </span>
+                </div>
+              ))}
+
+              {myJoinRequests
+                .filter(
+                  (r) =>
+                    r.status !== 'accepted' &&
+                    !myJoinedClubs.some((c) => c._id === (r.clubId?._id || r.clubId))
+                )
+                .map((r) => (
+                  <div
+                    key={r._id}
+                    style={{
+                      border: '1px solid #e5e7eb',
+                      borderRadius: '12px',
+                      padding: '12px 14px',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: '8px',
+                      flexWrap: 'wrap'
+                    }}
+                  >
+                    <Link
+                      to={`/clubs/${r.clubId?.username || r.clubId?._id || ''}`}
+                      style={{ textDecoration: 'none', color: 'inherit', fontWeight: 700 }}
+                    >
+                      {r.clubId?.icon || '🎪'} {r.clubId?.name || 'Club'}
+                    </Link>
+                    <span
+                      style={{
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        padding: '2px 10px',
+                        borderRadius: '999px',
+                        background: r.status === 'rejected' ? '#fee2e2' : '#fef3c7',
+                        color: r.status === 'rejected' ? '#991b1b' : '#92400e'
+                      }}
+                    >
+                      {r.status === 'rejected' ? '✕ Rejected' : '⏳ Pending Approval'}
+                    </span>
+                  </div>
+                ))}
+            </div>
+          )}
+        </div>
       </section>
 
       {/* MY QUESTIONS TO CLUBS */}

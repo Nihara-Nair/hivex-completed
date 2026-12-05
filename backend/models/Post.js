@@ -5,7 +5,7 @@ const postSchema = new mongoose.Schema(
     clubId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Club',
-      required: true
+      default: null
     },
 
     authorId: {
@@ -20,18 +20,34 @@ const postSchema = new mongoose.Schema(
       default: 'general'
     },
 
+    category: {
+      type: String,
+      default: ''
+    },
+
     title: {
       type: String,
-      required: true,
+      default: '',
       trim: true
     },
 
     content: {
       type: String,
-      required: true
+      required: true,
+      trim: true
     },
 
     image: {
+      type: String,
+      default: ''
+    },
+
+    video: {
+      type: String,
+      default: ''
+    },
+
+    registrationType: {
       type: String,
       default: ''
     },
@@ -59,6 +75,17 @@ const postSchema = new mongoose.Schema(
     eventLocation: {
       type: String,
       default: ''
+    },
+
+    capacity: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
+
+    isClosed: {
+      type: Boolean,
+      default: false
     },
 
     likes: [

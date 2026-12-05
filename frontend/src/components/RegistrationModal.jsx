@@ -9,6 +9,7 @@ function RegistrationModal({
   clubName = '',
   eventName = '',
   eventId = null,
+  postId = null,
   registrationType = 'single', // 'single' | 'team' | 'ticket' | 'volunteer'
   isClosed = false,
   onOpenLogin
@@ -180,19 +181,45 @@ function RegistrationModal({
       }
     }
 
-    // Try backend registration if eventId is available or can be resolved
+    // Try backend registration via eventId, postId, or matched event
+    const isMongoId = (id) => typeof id === 'string' && /^[0-9a-fA-F]{24}$/.test(id)
+    const payload = {
+      name: formData.name.trim(),
+      rollNumber: formData.rollNumber.trim().toUpperCase(),
+      email: formData.email.trim(),
+      year: formData.year,
+      division: formData.className.trim(),
+      className: formData.className.trim(),
+      phone: formData.phone.trim(),
+      message: formData.message.trim(),
+      registrationType: normalizedType,
+      ...(normalizedType === 'team'
+        ? { teamName: formData.teamName.trim(), teamMembers }
+        : {}),
+      ...(normalizedType === 'ticket'
+        ? { ticketCount: Number(formData.ticketCount), passCategory: formData.passCategory }
+        : {})
+    }
+
     let backendSuccess = false
-    let targetEventId = eventId
-    if (!targetEventId && eventName) {
+    let targetEventId = isMongoId(eventId) ? eventId : null
+    const targetPostId = isMongoId(postId) ? postId : null
+
+    if (!targetEventId && !targetPostId && eventName) {
       try {
         const allEvents = await eventsApi.getAll()
-        const matched = allEvents.find((ev) =>
-          ev._id === eventId ||
-          ev.title?.toLowerCase() === eventName.toLowerCase() ||
-          (clubName && ev.clubId?.name?.toLowerCase() === clubName.toLowerCase())
-        )
-        if (matched) {
-          targetEventId = matched._id
+        if (Array.isArray(allEvents)) {
+          const normalizedEvent = eventName.trim().toLowerCase()
+          const normalizedClub = clubName?.trim().toLowerCase()
+          const matched = allEvents.find((ev) => {
+            const sameTitle = ev.title?.trim().toLowerCase() === normalizedEvent
+            if (!sameTitle) return false
+            if (!normalizedClub) return true
+            return !ev.clubId?.name || ev.clubId.name.trim().toLowerCase() === normalizedClub
+          })
+          if (matched) {
+            targetEventId = matched._id
+          }
         }
       } catch (err) {
         console.warn('Could not query events list for registration:', err)
@@ -201,9 +228,15 @@ function RegistrationModal({
 
     if (targetEventId) {
       try {
-        await registrationsApi.register(targetEventId, {
-          message: formData.message.trim()
-        })
+        await registrationsApi.register(targetEventId, payload)
+        backendSuccess = true
+      } catch (err) {
+        alert(err?.message || 'Registration failed.')
+        return
+      }
+    } else if (targetPostId) {
+      try {
+        await registrationsApi.registerForPost(targetPostId, payload)
         backendSuccess = true
       } catch (err) {
         alert(err?.message || 'Registration failed.')
@@ -211,42 +244,37 @@ function RegistrationModal({
       }
     }
 
-    // Prepare Registration Object
-    const savedRegistrations = JSON.parse(
-      localStorage.getItem('hivex-registrations') || '[]'
-    )
+    if (!backendSuccess) {
+      const savedRegistrations = JSON.parse(
+        localStorage.getItem('hivex-registrations') || '[]'
+      )
 
-    const newRegistration = {
-      id: Date.now(),
-      clubName: clubName || 'Campus Club',
-      eventName: eventName || 'Campus Event',
-      registrationType: normalizedType,
-      status: 'pending', // Club Admin will review and approve
-      submittedAt: new Date().toISOString(),
+      const newRegistration = {
+        id: Date.now(),
+        clubName: clubName || 'Campus Club',
+        eventName: eventName || 'Campus Event',
+        registrationType: normalizedType,
+        status: 'pending',
+        submittedAt: new Date().toISOString(),
+        name: formData.name.trim(),
+        rollNumber: formData.rollNumber.trim().toUpperCase(),
+        email: formData.email.trim(),
+        year: formData.year,
+        className: formData.className.trim(),
+        phone: formData.phone.trim(),
+        message: formData.message.trim(),
+        teamName: normalizedType === 'team' ? formData.teamName.trim() : null,
+        teamMembers: normalizedType === 'team' ? teamMembers : null,
+        ticketCount: normalizedType === 'ticket' ? Number(formData.ticketCount) : null,
+        passCategory: normalizedType === 'ticket' ? formData.passCategory : null,
+        paymentMode: normalizedType === 'ticket' ? 'In-Person Cash/UPI (Pending Verification)' : null
+      }
 
-      // Primary / Captain Details
-      name: formData.name.trim(),
-      rollNumber: formData.rollNumber.trim().toUpperCase(),
-      email: formData.email.trim(),
-      year: formData.year,
-      className: formData.className.trim(),
-      phone: formData.phone.trim(),
-      message: formData.message.trim(),
-
-      // Team Details (if team)
-      teamName: normalizedType === 'team' ? formData.teamName.trim() : null,
-      teamMembers: normalizedType === 'team' ? teamMembers : null,
-
-      // Ticket Details (if ticket)
-      ticketCount: normalizedType === 'ticket' ? Number(formData.ticketCount) : null,
-      passCategory: normalizedType === 'ticket' ? formData.passCategory : null,
-      paymentMode: normalizedType === 'ticket' ? 'In-Person Cash/UPI (Pending Verification)' : null
+      savedRegistrations.unshift(newRegistration)
+      localStorage.setItem('hivex-registrations', JSON.stringify(savedRegistrations))
     }
 
-    savedRegistrations.unshift(newRegistration)
-    localStorage.setItem('hivex-registrations', JSON.stringify(savedRegistrations))
-
-    // Notify club admin via storage event
+    // Notify listeners
     window.dispatchEvent(new Event('hivex-registration-submitted'))
     window.dispatchEvent(new Event('hivex-notifications-updated'))
 
@@ -255,6 +283,8 @@ function RegistrationModal({
       alert(`🎉 Team "${formData.teamName}" registered successfully for ${eventName}!\nYour submission has been sent to the ${clubName} admin for approval.`)
     } else if (normalizedType === 'ticket') {
       alert(`🎟️ Ticket reservation received for ${eventName}!\nPlease meet the Fest / Club Admin at the Gymkhana Counter / SAC Room 102 to complete payment and collect your pass.`)
+    } else if (normalizedType === 'volunteer') {
+      alert(`🤝 Volunteer application submitted for ${eventName}!\nYour registration has been sent for admin review.`)
     } else {
       alert(`✅ Participation registered successfully for ${eventName}!\nYour entry has been sent to ${clubName} admin for approval.`)
     }
@@ -272,7 +302,13 @@ function RegistrationModal({
         {/* HEADER */}
         <div className="registration-header">
           <span className="registration-icon">
-            {normalizedType === 'team' ? '👥' : normalizedType === 'ticket' ? '🎟️' : '📝'}
+            {normalizedType === 'team'
+              ? '👥'
+              : normalizedType === 'ticket'
+              ? '🎟️'
+              : normalizedType === 'volunteer'
+              ? '🤝'
+              : '📝'}
           </span>
           <h2>
             {normalizedType === 'team'
@@ -562,6 +598,8 @@ function RegistrationModal({
                 ? '🚀 Confirm & Submit Team Registration'
                 : normalizedType === 'ticket'
                 ? '🎟️ Confirm & Reserve Ticket'
+                : normalizedType === 'volunteer'
+                ? '🤝 Confirm Volunteer Registration'
                 : '✓ Confirm Participation'}
             </button>
             <button type="button" className="reg-cancel-btn" onClick={onClose}>

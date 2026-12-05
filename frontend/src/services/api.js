@@ -118,7 +118,14 @@ export const clubsApi = {
   getAll: () => apiFetch('/clubs'),
   getById: (id) => apiFetch(`/clubs/${id}`),
   getMyClubs: () => apiFetch('/clubs/my'),
-  join: (clubId) => apiFetch(`/clubs/${clubId}/join`, { method: 'POST' }),
+  getMyJoinRequests: () => apiFetch('/clubs/join-requests/my'),
+  getJoinRequests: (clubId) => apiFetch(`/clubs/${clubId}/join-requests`),
+  respondToJoinRequest: (requestId, status) =>
+    apiFetch(`/clubs/join-requests/${requestId}`, { method: 'PUT', body: { status } }),
+  removeMember: (clubId, userId) =>
+    apiFetch(`/clubs/${clubId}/members/${userId}`, { method: 'DELETE' }),
+  join: (clubId, message = '') =>
+    apiFetch(`/clubs/${clubId}/join`, { method: 'POST', body: { message } }),
   leave: (clubId) => apiFetch(`/clubs/${clubId}/leave`, { method: 'DELETE' }),
   create: (data) => apiFetch('/clubs', { method: 'POST', body: data }),
   update: (id, data) => apiFetch(`/clubs/${id}`, { method: 'PUT', body: data }),
@@ -135,6 +142,7 @@ export const postsApi = {
   getByClub: (clubId) => apiFetch(`/posts/club/${clubId}`),
   create: (data) => apiFetch('/posts', { method: 'POST', body: data }),
   toggleLike: (postId) => apiFetch(`/posts/${postId}/like`, { method: 'POST' }),
+  toggleClose: (postId) => apiFetch(`/posts/${postId}/toggle-close`, { method: 'PATCH' }),
   delete: (postId) => apiFetch(`/posts/${postId}`, { method: 'DELETE' })
 }
 
@@ -163,8 +171,12 @@ export const eventsApi = {
 // ==========================================
 export const registrationsApi = {
   register: (eventId, data) => apiFetch(`/registrations/${eventId}`, { method: 'POST', body: data }),
+  registerForPost: (postId, data) => apiFetch(`/registrations/post/${postId}`, { method: 'POST', body: data }),
   getMy: () => apiFetch('/registrations/my'),
   getByEvent: (eventId) => apiFetch(`/registrations/event/${eventId}`),
+  getByPost: (postId) => apiFetch(`/registrations/post/${postId}`),
+  getByClub: (clubId) => apiFetch(`/registrations/club/${clubId}`),
+  getAll: () => apiFetch('/registrations/all'),
   updateStatus: (registrationId, status) => apiFetch(`/registrations/${registrationId}/status`, { method: 'PUT', body: { status } })
 }
 

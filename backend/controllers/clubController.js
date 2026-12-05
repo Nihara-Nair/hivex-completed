@@ -1,5 +1,7 @@
 const Club = require('../models/Club')
 const User = require('../models/User')
+const ClubJoinRequest = require('../models/ClubJoinRequest')
+const Notification = require('../models/Notification')
 const sendError = require('../utils/sendError')
 const { isValidId } = require('../utils/validators')
 
@@ -12,6 +14,13 @@ const canSeeMembers = (user, club) =>
   (user.role === 'super-admin' ||
     club.adminId?._id?.toString() === user._id.toString() ||
     club.adminId?.toString() === user._id.toString())
+
+const canManageClub = (user, club) =>
+  !!user &&
+  (user.role === 'super-admin' ||
+    (user.role === 'club-admin' &&
+      (club.adminId?._id?.toString() === user._id.toString() ||
+        club.adminId?.toString() === user._id.toString())))
 
 const shapeClub = (club, user) => {
   const obj = club.toObject()
@@ -30,7 +39,7 @@ const getClubs = async (req, res) => {
   try {
     const clubs = await Club.find()
       .populate('adminId', 'name email')
-      .populate('members', 'name email rollNumber year division')
+      .populate('members', 'name email rollNumber course year division')
       .sort({ name: 1 })
 
     res.json(clubs.map((club) => shapeClub(club, req.user)))
@@ -46,7 +55,7 @@ const getClubById = async (req, res) => {
   try {
     const club = await Club.findById(req.params.id)
       .populate('adminId', 'name email')
-      .populate('members', 'name email rollNumber year division')
+      .populate('members', 'name email rollNumber course year division')
 
     if (!club) {
       return res.status(404).json({ message: 'Club not found' })
@@ -153,7 +162,6 @@ const deleteClub = async (req, res) => {
     const RSVP = require('../models/RSVP')
     const SavedItem = require('../models/SavedItem')
     const Query = require('../models/Query')
-    const Notification = require('../models/Notification')
 
     const clubName = club.name
     const memberIds = (club.members || []).filter(
@@ -176,6 +184,7 @@ const deleteClub = async (req, res) => {
       Post.deleteMany({ clubId: club._id }),
       Event.deleteMany({ clubId: club._id }),
       Query.deleteMany({ clubId: club._id }),
+      ClubJoinRequest.deleteMany({ clubId: club._id }),
       Notification.deleteMany({ clubId: club._id })
     ])
 
@@ -279,7 +288,7 @@ const removeClubAdmin = async (req, res) => {
 }
 
 // ==========================================
-// Join a club (Student)
+// Request to join a club (Student)
 // ==========================================
 const joinClub = async (req, res) => {
   try {
@@ -288,19 +297,84 @@ const joinClub = async (req, res) => {
       return res.status(404).json({ message: 'Club not found' })
     }
 
-    const alreadyMember = club.members.some(
+    const alreadyMember = (club.members || []).some(
       (memberId) => memberId.toString() === req.user._id.toString()
     )
     if (alreadyMember) {
       return res.status(400).json({ message: 'You are already a member of this club' })
     }
 
-    club.members.push(req.user._id)
-    await club.save()
+    const message = String(req.body?.message || '').trim()
+    let joinRequest = await ClubJoinRequest.findOne({
+      clubId: club._id,
+      studentId: req.user._id
+    })
 
-    res.json({ message: 'Joined club successfully', clubId: club._id, clubName: club.name })
+    if (joinRequest) {
+      if (joinRequest.status === 'pending') {
+        return res.status(400).json({
+          message: 'Your join request for this club is already pending approval'
+        })
+      }
+      joinRequest.status = 'pending'
+      joinRequest.message = message
+      joinRequest.reviewedBy = null
+      joinRequest.reviewedAt = null
+      await joinRequest.save()
+    } else {
+      joinRequest = await ClubJoinRequest.create({
+        clubId: club._id,
+        studentId: req.user._id,
+        status: 'pending',
+        message
+      })
+    }
+
+    const studentLabel = req.user.rollNumber
+      ? `${req.user.name} (${req.user.rollNumber})`
+      : req.user.name
+
+    const adminId = club.adminId?._id || club.adminId
+    if (adminId && adminId.toString() !== req.user._id.toString()) {
+      await Notification.create({
+        studentId: adminId,
+        clubId: club._id,
+        joinRequestId: joinRequest._id,
+        type: 'membership',
+        title: `New join request for ${club.name}`,
+        description: `${studentLabel} requested to join ${club.name}.`,
+        isRead: false
+      })
+    } else if (!adminId) {
+      const superAdmins = await User.find({ role: 'super-admin' }).select('_id')
+      if (superAdmins.length > 0) {
+        await Notification.insertMany(
+          superAdmins.map((sa) => ({
+            studentId: sa._id,
+            clubId: club._id,
+            joinRequestId: joinRequest._id,
+            type: 'membership',
+            title: `New join request for ${club.name}`,
+            description: `${studentLabel} requested to join ${club.name}.`,
+            isRead: false
+          }))
+        )
+      }
+    }
+
+    const populatedRequest = await ClubJoinRequest.findById(joinRequest._id)
+      .populate('clubId', 'name username icon')
+      .populate('studentId', 'name email rollNumber course year division')
+
+    res.status(201).json({
+      message: 'Join request sent to club admin',
+      status: 'pending',
+      clubId: club._id,
+      clubName: club.name,
+      joinRequest: populatedRequest
+    })
   } catch (error) {
-    sendError(res, error, 'Failed to join club')
+    sendError(res, error, 'Failed to send join request')
   }
 }
 
@@ -314,7 +388,7 @@ const leaveClub = async (req, res) => {
       return res.status(404).json({ message: 'Club not found' })
     }
 
-    const isMember = club.members.some(
+    const isMember = (club.members || []).some(
       (memberId) => memberId.toString() === req.user._id.toString()
     )
     if (!isMember) {
@@ -325,6 +399,11 @@ const leaveClub = async (req, res) => {
       (memberId) => memberId.toString() !== req.user._id.toString()
     )
     await club.save()
+
+    await ClubJoinRequest.deleteMany({
+      clubId: club._id,
+      studentId: req.user._id
+    })
 
     res.json({ message: 'Left club successfully', clubId: club._id, clubName: club.name })
   } catch (error) {
@@ -347,6 +426,192 @@ const getMyClubs = async (req, res) => {
   }
 }
 
+// ==========================================
+// Student's own club join requests
+// ==========================================
+const getMyJoinRequests = async (req, res) => {
+  try {
+    const requests = await ClubJoinRequest.find({ studentId: req.user._id })
+      .populate('clubId', 'name username icon')
+      .sort({ createdAt: -1 })
+
+    res.json(requests)
+  } catch (error) {
+    sendError(res, error, 'Failed to fetch your join requests')
+  }
+}
+
+// ==========================================
+// Club Admin / Super Admin: Get join requests for a club
+// ==========================================
+const getClubJoinRequests = async (req, res) => {
+  try {
+    const club = await Club.findById(req.params.clubId)
+    if (!club) {
+      return res.status(404).json({ message: 'Club not found' })
+    }
+
+    if (!canManageClub(req.user, club)) {
+      return res.status(403).json({
+        message: 'You are not authorized to view join requests for this club'
+      })
+    }
+
+    const requests = await ClubJoinRequest.find({ clubId: club._id })
+      .populate('studentId', 'name email rollNumber course year division profileImage')
+      .populate('reviewedBy', 'name')
+      .sort({ createdAt: -1 })
+
+    res.json(requests)
+  } catch (error) {
+    sendError(res, error, 'Failed to fetch club join requests')
+  }
+}
+
+// ==========================================
+// Club Admin / Super Admin: Accept or reject join request
+// ==========================================
+const respondToJoinRequest = async (req, res) => {
+  try {
+    const { requestId } = req.params
+    const { status } = req.body
+
+    if (!['accepted', 'rejected'].includes(status)) {
+      return res.status(400).json({ message: 'Status must be accepted or rejected' })
+    }
+
+    const joinRequest = await ClubJoinRequest.findById(requestId)
+    if (!joinRequest) {
+      return res.status(404).json({ message: 'Join request not found' })
+    }
+
+    const club = await Club.findById(joinRequest.clubId)
+    if (!club) {
+      return res.status(404).json({ message: 'Club not found' })
+    }
+
+    if (!canManageClub(req.user, club)) {
+      return res.status(403).json({
+        message: 'You are not authorized to review join requests for this club'
+      })
+    }
+
+    if (joinRequest.status !== 'pending') {
+      return res.status(400).json({
+        message: `Join request has already been ${joinRequest.status}`
+      })
+    }
+
+    joinRequest.status = status
+    joinRequest.reviewedBy = req.user._id
+    joinRequest.reviewedAt = new Date()
+    await joinRequest.save()
+
+    if (status === 'accepted') {
+      club.members = club.members || []
+      const alreadyMember = club.members.some(
+        (memberId) => memberId.toString() === joinRequest.studentId.toString()
+      )
+      if (!alreadyMember) {
+        club.members.push(joinRequest.studentId)
+        await club.save()
+      }
+    }
+
+    await Notification.create({
+      studentId: joinRequest.studentId,
+      clubId: club._id,
+      joinRequestId: joinRequest._id,
+      type: 'membership',
+      title:
+        status === 'accepted'
+          ? `Club join request accepted: ${club.name}`
+          : `Club join request rejected: ${club.name}`,
+      description:
+        status === 'accepted'
+          ? `Your request to join "${club.name}" has been accepted! Your name is now listed under club members.`
+          : `Your request to join "${club.name}" has been rejected by the club admin.`,
+      isRead: false
+    })
+
+    await Notification.updateMany(
+      {
+        joinRequestId: joinRequest._id,
+        studentId: { $ne: joinRequest.studentId },
+        isRead: false
+      },
+      { $set: { isRead: true } }
+    )
+
+    const populatedRequest = await ClubJoinRequest.findById(joinRequest._id)
+      .populate('studentId', 'name email rollNumber course year division profileImage')
+      .populate('clubId', 'name username icon')
+      .populate('reviewedBy', 'name')
+
+    const populatedClub = await Club.findById(club._id)
+      .populate('adminId', 'name email')
+      .populate('members', 'name email rollNumber course year division')
+
+    const shapedClub =
+      populatedClub && typeof populatedClub.toObject === 'function'
+        ? shapeClub(populatedClub, req.user)
+        : populatedClub
+
+    res.json({
+      message: `Join request ${status}`,
+      joinRequest: populatedRequest,
+      club: shapedClub
+    })
+  } catch (error) {
+    sendError(res, error, 'Failed to review join request')
+  }
+}
+
+// ==========================================
+// Club Admin / Super Admin: Remove a member from club
+// ==========================================
+const removeClubMember = async (req, res) => {
+  try {
+    const { clubId, userId } = req.params
+
+    const club = await Club.findById(clubId)
+    if (!club) {
+      return res.status(404).json({ message: 'Club not found' })
+    }
+
+    if (!canManageClub(req.user, club)) {
+      return res.status(403).json({
+        message: 'You are not authorized to remove members from this club'
+      })
+    }
+
+    const isMember = (club.members || []).some(
+      (memberId) => memberId.toString() === userId.toString()
+    )
+    if (!isMember) {
+      return res.status(404).json({ message: 'Student is not a member of this club' })
+    }
+
+    club.members = club.members.filter(
+      (memberId) => memberId.toString() !== userId.toString()
+    )
+    await club.save()
+
+    await ClubJoinRequest.deleteMany({
+      clubId: club._id,
+      studentId: userId
+    })
+
+    res.json({
+      message: 'Member removed from club',
+      clubId: club._id,
+      userId
+    })
+  } catch (error) {
+    sendError(res, error, 'Failed to remove member from club')
+  }
+}
+
 module.exports = {
   getClubs,
   getClubById,
@@ -357,5 +622,9 @@ module.exports = {
   removeClubAdmin,
   joinClub,
   leaveClub,
-  getMyClubs
+  getMyClubs,
+  getMyJoinRequests,
+  getClubJoinRequests,
+  respondToJoinRequest,
+  removeClubMember
 }

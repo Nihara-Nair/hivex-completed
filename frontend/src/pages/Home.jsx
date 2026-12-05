@@ -1,16 +1,88 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { clubs } from '../data/clubs'
-import { clubsApi, eventsApi, postsApi } from '../services/api'
-import { getLoggedInStudent } from '../utils/auth'
+import { authApi, clubsApi, eventsApi, postsApi, registrationsApi } from '../services/api'
+import { getLoggedInStudent, isUserLoggedIn, onAuthStateChange, setLoggedInStudent } from '../utils/auth'
 import PostCard from '../components/PostCard'
+import HomePostComposer from '../components/HomePostComposer'
 import LiveScoreWidget from '../components/LiveScoreWidget'
 import './Home.css'
+
+const mapBackendPost = (p, currentUserId) => {
+  const club = p.clubId || null
+  const authorName = club?.name || p.authorId?.name || 'HiveX Administration'
+  const username = club?.username ? `@${club.username}` : '@superadmin'
+  const authorSublabel = club?.name
+    ? p.authorId?.name
+      ? `Posted by ${p.authorId.name}`
+      : ''
+    : 'Super Admin Broadcast'
+  const likesArr = Array.isArray(p.likes) ? p.likes : []
+  const isLiked = currentUserId
+    ? likesArr.some((uid) => (uid?._id || uid).toString() === currentUserId.toString())
+    : false
+
+  let regType = p.registrationType || ''
+  let btnText = p.actionText || ''
+
+  if (!btnText && regType !== 'none') {
+    if (p.type === 'event' || p.type === 'registration') {
+      if (regType === 'team' || club?.category === 'sport') {
+        regType = regType || 'team'
+        btnText = regType === 'team' ? 'Register Team Now' : 'Register Now'
+      } else if (regType === 'ticket') {
+        btnText = 'Buy Ticket'
+      } else if (regType === 'single' || !regType) {
+        regType = 'single'
+        btnText = 'Register Now'
+      }
+    } else if (p.type === 'volunteer' || regType === 'volunteer') {
+      regType = 'volunteer'
+      btnText = 'Register as Volunteer'
+    }
+  }
+
+  return {
+    id: p._id,
+    postId: p._id,
+    clubId: club?._id || null,
+    author: authorName,
+    authorSublabel,
+    clubIcon: club?.icon || (!club ? '👑' : ''),
+    username,
+    time: p.createdAt
+      ? new Date(p.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+      : 'Recently',
+    title: p.title || '',
+    content: p.content || '',
+    likes: likesArr.length,
+    isLiked,
+    comments: p.commentsCount ?? 0,
+    registrationsCount: p.registrationsCount ?? 0,
+    type: p.type || 'general',
+    actionText: btnText,
+    actionUrl: p.actionUrl || '#',
+    registrationType: regType || 'single',
+    clubCategory: club?.category || p.category || 'general',
+    imageUrl: p.image || '',
+    imageSrc: p.image || '',
+    videoUrl: p.video || '',
+    eventDate: p.eventDate || '',
+    eventTime: p.eventTime || '',
+    eventLocation: p.eventLocation || '',
+    isClosed: Boolean(p.isClosed)
+  }
+}
 
 function Home({ onRegister }) {
   const navigate = useNavigate()
 
   const [activeCategory, setActiveCategory] = useState('all')
+  const [isLoggedIn, setIsLoggedIn] = useState(isUserLoggedIn)
+  const [currentUser, setCurrentUser] = useState(getLoggedInStudent)
+  const [backendClubs, setBackendClubs] = useState([])
+  const [clubsLoaded, setClubsLoaded] = useState(false)
+  const [myRegistrations, setMyRegistrations] = useState([])
 
   const categories = [
     {
@@ -107,7 +179,9 @@ function Home({ onRegister }) {
             isClosed: p.isClosed || false
           })
         })
-      } catch {}
+          } catch {
+            // ignore malformed cached club posts
+          }
     })
 
     // Corrected, rich default posts with proper registration options according to club category
@@ -265,129 +339,153 @@ function Home({ onRegister }) {
 
   const [backendEvents, setBackendEvents] = useState(null)
 
-  // Fetch backend posts, clubs, and events and sync with feed
+  // Keep currentUser synced with login/logout and refresh role silently
   useEffect(() => {
-    const fetchBackendPosts = async () => {
-      try {
-        const [backendPosts, backendClubs, fetchedEvents] = await Promise.all([
-          postsApi.getAll().catch(() => null),
-          clubsApi.getAll().catch(() => null),
-          eventsApi.getAll().catch(() => null)
-        ])
-
-        if (Array.isArray(fetchedEvents)) {
-          setBackendEvents(
-            fetchedEvents.map((ev) => ({
-              id: ev._id,
-              date: ev.date || 'TBA',
-              month: '',
-              category: ev.clubId?.name?.toUpperCase() || 'EVENT',
-              title: ev.title,
-              time: ev.time || 'TBA',
-              location: ev.location || 'Campus'
-            }))
-          )
-        }
-
-        if (Array.isArray(backendPosts)) {
-          const student = getLoggedInStudent()
-          const currentUserId = student?.id || student?._id
-
-          const mapped = backendPosts.map((p) => {
-            const club = p.clubId || {}
-            const authorName = club.name || p.authorId?.name || 'Campus Club'
-            const username = club.username ? `@${club.username}` : '@hivex'
-            const likesArr = Array.isArray(p.likes) ? p.likes : []
-            const isLiked = currentUserId ? likesArr.some((uid) => (uid?._id || uid).toString() === currentUserId.toString()) : false
-
-            let regType = p.registrationType || 'single'
-            let btnText = p.actionText || ''
-
-            if (!btnText && (p.type === 'event' || p.type === 'registration')) {
-              if (club.category === 'sport') {
-                regType = 'team'
-                btnText = 'Register Team Now'
-              } else {
-                regType = 'single'
-                btnText = 'Register Now'
-              }
-            } else if (!btnText && p.type === 'volunteer') {
-              regType = 'volunteer'
-              btnText = 'Register as Volunteer'
-            }
-
-            return {
-              id: p._id,
-              author: authorName,
-              username: username,
-              time: p.createdAt ? new Date(p.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'Recently',
-              content: p.title ? `${p.title}\n${p.content}` : p.content,
-              likes: likesArr.length,
-              isLiked: isLiked,
-              comments: 0,
-              type: p.type || 'announcement',
-              actionText: btnText,
-              actionUrl: p.actionUrl || '#',
-              registrationType: regType,
-              clubCategory: club.category || 'tech',
-              imageUrl: p.image || '',
-              imageSrc: p.image || '',
-              videoUrl: '',
-              eventDate: p.eventDate || '',
-              eventTime: p.eventTime || '',
-              eventLocation: p.eventLocation || '',
-              isClosed: false
-            }
-          })
-
-          // Hide hardcoded posts for seed clubs that were deleted from the database
-          const deletedSeedClubs = Array.isArray(backendClubs)
-            ? clubs.filter(
-                (sc) =>
-                  !backendClubs.some(
-                    (bc) =>
-                      bc.username === sc.id ||
-                      bc.name?.toLowerCase() === sc.name?.toLowerCase()
-                  )
-              )
-            : []
-
-          setPosts((prev) => {
-            const defaultOnly = prev
-              .filter((p) => typeof p.id === 'string' && p.id.startsWith('feed-'))
-              .filter(
-                (p) =>
-                  !deletedSeedClubs.some(
-                    (dc) =>
-                      dc.name?.toLowerCase() === p.author?.toLowerCase() ||
-                      p.username?.toLowerCase().includes(dc.id.toLowerCase())
-                  )
-              )
-            return [...mapped, ...defaultOnly]
-          })
-        }
-      } catch (err) {
-        console.error('Failed to fetch posts from backend:', err)
+    const unsub = onAuthStateChange((auth, user) => {
+      setIsLoggedIn(auth)
+      setCurrentUser(user)
+      if (!auth) {
+        setMyRegistrations([])
       }
+    })
+
+    if (isUserLoggedIn()) {
+      authApi
+        .getMe()
+        .then((res) => {
+          if (res?.user) {
+            const freshUser = {
+              ...getLoggedInStudent(),
+              ...res.user,
+              id: res.user._id || res.user.id
+            }
+            setCurrentUser(freshUser)
+            setLoggedInStudent(freshUser)
+          }
+        })
+        .catch(() => {})
     }
 
-    fetchBackendPosts()
+    return unsub
+  }, [])
 
-    const handleStorage = () => {
+  const fetchBackendPosts = useCallback(async () => {
+    try {
+      const loggedInNow = isUserLoggedIn()
+      const [backendPosts, fetchedClubs, fetchedEvents, fetchedMyRegs] = await Promise.all([
+        postsApi.getAll().catch(() => null),
+        clubsApi.getAll().catch(() => null),
+        eventsApi.getAll().catch(() => null),
+        loggedInNow ? registrationsApi.getMy().catch(() => []) : Promise.resolve([])
+      ])
+
+      if (Array.isArray(fetchedClubs)) {
+        setBackendClubs(fetchedClubs)
+        setClubsLoaded(true)
+      }
+
+      if (Array.isArray(fetchedMyRegs)) {
+        setMyRegistrations(fetchedMyRegs)
+      }
+
+      if (Array.isArray(fetchedEvents)) {
+        setBackendEvents(
+          fetchedEvents.map((ev) => ({
+            id: ev._id,
+            date: ev.date || 'TBA',
+            month: '',
+            category: ev.clubId?.name?.toUpperCase() || 'EVENT',
+            title: ev.title,
+            time: ev.time || 'TBA',
+            location: ev.location || 'Campus'
+          }))
+        )
+      }
+
+      if (Array.isArray(backendPosts)) {
+        const student = getLoggedInStudent()
+        const currentUserId = student?.id || student?._id
+        const mapped = backendPosts.map((p) => mapBackendPost(p, currentUserId))
+
+        // Hide hardcoded posts for seed clubs that were deleted from the database
+        const deletedSeedClubs = Array.isArray(fetchedClubs)
+          ? clubs.filter(
+              (sc) =>
+                !fetchedClubs.some(
+                  (bc) =>
+                    bc.username === sc.id ||
+                    bc.name?.toLowerCase() === sc.name?.toLowerCase()
+                )
+            )
+          : []
+
+        setPosts((prev) => {
+          const defaultOnly = prev
+            .filter((p) => typeof p.id === 'string' && p.id.startsWith('feed-'))
+            .filter(
+              (p) =>
+                !deletedSeedClubs.some(
+                  (dc) =>
+                    dc.name?.toLowerCase() === p.author?.toLowerCase() ||
+                    p.username?.toLowerCase().includes(dc.id.toLowerCase())
+                )
+            )
+          return [...mapped, ...defaultOnly]
+        })
+      }
+    } catch (err) {
+      console.error('Failed to fetch posts from backend:', err)
+    }
+  }, [])
+
+  // Fetch backend posts, clubs, and events and sync with feed
+  useEffect(() => {
+    const handleRefresh = () => {
       fetchBackendPosts()
     }
 
-    window.addEventListener('storage', handleStorage)
-    window.addEventListener('hivex-post-created', handleStorage)
-    window.addEventListener('hivex-clubs-updated', handleStorage)
-    window.addEventListener('hivex-events-updated', handleStorage)
+    const timer = setTimeout(handleRefresh, 0)
+
+    window.addEventListener('storage', handleRefresh)
+    window.addEventListener('focus', handleRefresh)
+    window.addEventListener('hivex-auth-change', handleRefresh)
+    window.addEventListener('hivex-post-created', handleRefresh)
+    window.addEventListener('hivex-clubs-updated', handleRefresh)
+    window.addEventListener('hivex-events-updated', handleRefresh)
+    window.addEventListener('hivex-registration-submitted', handleRefresh)
     return () => {
-      window.removeEventListener('storage', handleStorage)
-      window.removeEventListener('hivex-post-created', handleStorage)
-      window.removeEventListener('hivex-clubs-updated', handleStorage)
-      window.removeEventListener('hivex-events-updated', handleStorage)
+      clearTimeout(timer)
+      window.removeEventListener('storage', handleRefresh)
+      window.removeEventListener('focus', handleRefresh)
+      window.removeEventListener('hivex-auth-change', handleRefresh)
+      window.removeEventListener('hivex-post-created', handleRefresh)
+      window.removeEventListener('hivex-clubs-updated', handleRefresh)
+      window.removeEventListener('hivex-events-updated', handleRefresh)
+      window.removeEventListener('hivex-registration-submitted', handleRefresh)
     }
-  }, [])
+  }, [fetchBackendPosts])
+
+  const currentUserId = currentUser?.id || currentUser?._id
+  const assignedClub = backendClubs.find(
+    (bc) =>
+      currentUserId &&
+      (bc.adminId?._id === currentUserId || bc.adminId === currentUserId)
+  ) || null
+
+  const handleComposerPostCreated = (createdPost) => {
+    const mapped = mapBackendPost(createdPost, currentUserId)
+    setPosts((prev) => [mapped, ...prev.filter((item) => item.id !== mapped.id)])
+  }
+
+  const handlePostUpdated = (postId, updates) => {
+    setPosts((prev) =>
+      prev.map((item) => (item.id === postId ? { ...item, ...updates } : item))
+    )
+  }
+
+  const handlePostDeleted = (postId) => {
+    setPosts((prev) => prev.filter((item) => item.id !== postId))
+  }
 
   const filteredPosts =
     activeCategory === 'all'
@@ -492,6 +590,17 @@ function Home({ onRegister }) {
           </button>
         </section>
 
+        {/* Admin Post Composer (Visible on Homepage only to Club Admins & Super Admin) */}
+        {isLoggedIn && (currentUser?.role === 'club-admin' || currentUser?.role === 'super-admin') && (
+          <HomePostComposer
+            currentUser={currentUser}
+            backendClubs={backendClubs}
+            clubsLoaded={clubsLoaded}
+            assignedClub={assignedClub}
+            onPostCreated={handleComposerPostCreated}
+          />
+        )}
+
         {/* Main Feed Header */}
         <div className="feed-header-bar">
           <h3>Campus Activity Feed</h3>
@@ -503,40 +612,64 @@ function Home({ onRegister }) {
         {/* Campus Feed List */}
         <section className="feed-posts-list">
           {filteredPosts.length > 0 ? (
-            filteredPosts.map((post) => (
-              <PostCard
-                key={post.id}
-                id={post.id}
-                author={post.author}
-                username={post.username}
-                time={post.time}
-                content={post.content}
-                likes={post.likes}
-                comments={post.comments}
-                type={post.type}
-                actionText={post.actionText}
-                actionUrl={post.actionUrl}
-                clubCategory={post.clubCategory}
-                imageSrc={post.imageUrl || post.imageSrc || post.image}
-                videoSrc={post.videoUrl || post.videoSrc || post.video}
-                eventDate={post.eventDate}
-                eventTime={post.eventTime}
-                eventLocation={post.eventLocation}
-                isRegistrationClosed={post.isClosed}
-                registrationType={post.registrationType || 'single'}
-                isLiked={post.isLiked}
-                onRegister={() => {
-                  if (onRegister) {
-                    onRegister({
-                      clubName: post.author,
-                      eventName: post.content.split('\n')[0] || `${post.author} Event`,
-                      registrationType: post.registrationType || 'single',
-                      isClosed: post.isClosed
-                    })
-                  }
-                }}
-              />
-            ))
+            filteredPosts.map((post) => {
+              const matchedReg = post.postId
+                ? myRegistrations.find((r) => (r.postId?._id || r.postId) === post.postId)
+                : null
+              const canManagePost =
+                isLoggedIn &&
+                Boolean(post.postId) &&
+                (currentUser?.role === 'super-admin' ||
+                  (currentUser?.role === 'club-admin' &&
+                    post.clubId &&
+                    assignedClub?._id === post.clubId))
+
+              return (
+                <PostCard
+                  key={`${post.id}-${currentUserId || 'guest'}`}
+                  id={post.id}
+                  author={post.author}
+                  authorSublabel={post.authorSublabel}
+                  clubIcon={post.clubIcon}
+                  username={post.username}
+                  time={post.time}
+                  title={post.title}
+                  content={post.content}
+                  likes={post.likes}
+                  comments={post.comments}
+                  registrationsCount={post.registrationsCount || 0}
+                  type={post.type}
+                  actionText={post.actionText}
+                  actionUrl={post.actionUrl}
+                  clubCategory={post.clubCategory}
+                  imageSrc={post.imageUrl || post.imageSrc || post.image}
+                  videoSrc={post.videoUrl || post.videoSrc || post.video}
+                  eventDate={post.eventDate}
+                  eventTime={post.eventTime}
+                  eventLocation={post.eventLocation}
+                  isRegistrationClosed={post.isClosed}
+                  isAlreadyRegistered={Boolean(matchedReg)}
+                  myRegistrationStatus={matchedReg?.status || ''}
+                  canManage={canManagePost}
+                  registrationType={post.registrationType || 'single'}
+                  isLiked={post.isLiked}
+                  onPostUpdated={handlePostUpdated}
+                  onPostDeleted={handlePostDeleted}
+                  onRegister={() => {
+                    if (onRegister) {
+                      onRegister({
+                        clubName: post.author,
+                        eventName: post.title || post.content.split('\n')[0] || `${post.author} Post`,
+                        registrationType: post.registrationType || 'single',
+                        isClosed: post.isClosed,
+                        postId: post.postId || null,
+                        eventId: post.eventId || null
+                      })
+                    }
+                  }}
+                />
+              )
+            })
           ) : (
             <div className="empty-feed-card">
               <span>🎪</span>

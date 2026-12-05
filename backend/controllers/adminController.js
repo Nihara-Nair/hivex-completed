@@ -140,12 +140,14 @@ const deleteUser = async (req, res) => {
     const Query = require('../models/Query')
     const LostFound = require('../models/LostFound')
     const LostFoundMessage = require('../models/LostFoundMessage')
+    const ClubJoinRequest = require('../models/ClubJoinRequest')
 
     const lostItemIds = (await LostFound.find({ studentId: user._id }).select('_id')).map((i) => i._id)
 
     await Promise.all([
       Club.updateMany({ members: user._id }, { $pull: { members: user._id } }),
       Club.updateMany({ adminId: user._id }, { $set: { adminId: null } }),
+      ClubJoinRequest.deleteMany({ studentId: user._id }),
       Post.updateMany({ likes: user._id }, { $pull: { likes: user._id } }),
       Comment.deleteMany({ userId: user._id }),
       Registration.deleteMany({ studentId: user._id }),

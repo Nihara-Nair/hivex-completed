@@ -12,6 +12,7 @@ const getMyNotifications = async (req, res) => {
       .populate('clubId', 'name username icon')
       .populate('eventId', 'title date time location')
       .populate('queryId', 'question reply status')
+      .populate('joinRequestId', 'status clubId studentId')
       .sort({ createdAt: -1 })
 
     res.json(notifications)

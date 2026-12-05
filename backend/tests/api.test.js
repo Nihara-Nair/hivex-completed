@@ -57,21 +57,40 @@ test('security headers are set and x-powered-by is hidden', async () => {
 })
 
 test('malformed ObjectIds return 400 instead of 500', async () => {
-  for (const path of [
-    '/api/clubs/not-an-id',
-    '/api/posts/club/123',
-    '/api/events/club/zzz',
-    '/api/comments/abc',
-    '/api/lost-found/xyz'
+  for (const [method, path] of [
+    ['GET', '/api/clubs/not-an-id'],
+    ['GET', '/api/clubs/bad-id/join-requests'],
+    ['PUT', '/api/clubs/join-requests/bad-id'],
+    ['GET', '/api/posts/club/123'],
+    ['PATCH', '/api/posts/bad-id/toggle-close'],
+    ['GET', '/api/registrations/post/bad-id'],
+    ['GET', '/api/registrations/club/bad-id'],
+    ['POST', '/api/registrations/post/bad-id'],
+    ['GET', '/api/events/club/zzz'],
+    ['GET', '/api/comments/abc'],
+    ['GET', '/api/lost-found/xyz']
   ]) {
-    const r = await call(path)
-    assert.equal(r.status, 400, `${path} should be 400, got ${r.status}`)
+    const r = await call(path, { method })
+    assert.equal(r.status, 400, `${method} ${path} should be 400, got ${r.status}`)
   }
 })
 
 test('protected routes reject missing or bad tokens', async () => {
-  for (const path of ['/api/auth/me', '/api/users/profile', '/api/notifications/my', '/api/admin/users']) {
-    assert.equal((await call(path)).status, 401, path)
+  for (const [method, path] of [
+    ['GET', '/api/auth/me'],
+    ['GET', '/api/users/profile'],
+    ['GET', '/api/notifications/my'],
+    ['GET', '/api/admin/users'],
+    ['POST', '/api/posts'],
+    ['PATCH', '/api/posts/507f1f77bcf86cd799439011/toggle-close'],
+    ['GET', '/api/registrations/all'],
+    ['GET', '/api/registrations/club/507f1f77bcf86cd799439011'],
+    ['POST', '/api/registrations/post/507f1f77bcf86cd799439011'],
+    ['GET', '/api/clubs/join-requests/my'],
+    ['GET', '/api/clubs/507f1f77bcf86cd799439011/join-requests'],
+    ['PUT', '/api/clubs/join-requests/507f1f77bcf86cd799439011']
+  ]) {
+    assert.equal((await call(path, { method })).status, 401, `${method} ${path}`)
   }
   const bad = await call('/api/auth/me', { headers: { Authorization: 'Bearer nope' } })
   assert.equal(bad.status, 401)

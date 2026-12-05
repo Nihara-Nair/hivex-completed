@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { clubs as defaultClubs } from '../data/clubs'
-import { adminApi, clubsApi, eventsApi, postsApi } from '../services/api'
+import { adminApi, clubsApi, eventsApi, postsApi, registrationsApi } from '../services/api'
 import { getLoggedInStudent, isUserLoggedIn } from '../utils/auth'
 import './SuperAdmin.css'
 
@@ -90,9 +90,10 @@ function SuperAdmin() {
     }
   ])
 
-  // State: Clubs List & Events List
+  // State: Clubs List, Events List & Campus Registrations
   const [clubsList, setClubsList] = useState(defaultClubs)
   const [eventsList, setEventsList] = useState([])
+  const [campusRegistrations, setCampusRegistrations] = useState([])
 
   // State: Posts & Announcements Published
   const [publishedPosts, setPublishedPosts] = useState([
@@ -168,12 +169,13 @@ function SuperAdmin() {
       if (!isUserLoggedIn() || loggedUser?.role !== 'super-admin') return
 
       try {
-        const [stats, users, clubsWithAdmins, allPosts, allEvents] = await Promise.all([
+        const [stats, users, clubsWithAdmins, allPosts, allEvents, allRegs] = await Promise.all([
           adminApi.getDashboardStats().catch(() => null),
           adminApi.getUsers().catch(() => []),
           adminApi.getClubsWithAdmins().catch(() => []),
           postsApi.getAll().catch(() => []),
-          eventsApi.getAll().catch(() => [])
+          eventsApi.getAll().catch(() => []),
+          registrationsApi.getAll().catch(() => [])
         ])
 
         if (!isMounted) return
@@ -194,6 +196,7 @@ function SuperAdmin() {
             username: `@${c.username || c.name.toLowerCase()}`,
             rawUsername: c.username,
             icon: c.icon || '🎪',
+            category: c.category || 'general',
             description: c.description || '',
             adminId: c.adminId || null
           }))
@@ -218,17 +221,21 @@ function SuperAdmin() {
           setEventsList(allEvents)
         }
 
+        if (Array.isArray(allRegs)) {
+          setCampusRegistrations(allRegs)
+        }
+
         if (Array.isArray(allPosts)) {
           const mappedPosts = allPosts.map((p) => ({
             id: p._id,
             backendId: p._id,
-            targetClub: p.clubId?.name || 'Campus Club',
+            targetClub: p.clubId?.name || 'All Campus (Super Admin)',
             author: p.authorId?.name || 'Admin',
             title: p.title,
             content: p.content,
             type: p.type,
             imageUrl: p.image || '',
-            videoUrl: '',
+            videoUrl: p.video || '',
             date: p.createdAt ? new Date(p.createdAt).toLocaleDateString() : 'Recently'
           }))
           setPublishedPosts(mappedPosts)
@@ -416,59 +423,75 @@ function SuperAdmin() {
   // Handle Publish Post with Media (Images & Videos)
   const handlePublishPost = async (e) => {
     e.preventDefault()
-    if (!postForm.content) {
+    if (!postForm.content.trim()) {
       showToast('Please enter post content.')
       return
     }
 
     let createdBackendPost = null
-    if (loggedUser?.role === 'super-admin' && clubsList.length > 0) {
+    if (loggedUser?.role === 'super-admin') {
       const targetClubObj =
         postForm.targetClubId === 'all'
-          ? clubsList.find((c) => c.backendId)
+          ? null
           : clubsList.find((c) => c.name === postForm.targetClubId)
 
-      if (targetClubObj?.backendId) {
-        try {
-          const backendType =
-            postForm.type === 'registration'
-              ? 'event'
-              : ['announcement', 'volunteer', 'event', 'general'].includes(postForm.type)
-              ? postForm.type
-              : 'announcement'
+      try {
+        const backendType =
+          postForm.type === 'registration'
+            ? 'event'
+            : ['announcement', 'volunteer', 'event', 'general'].includes(postForm.type)
+            ? postForm.type
+            : 'general'
 
-          const res = await postsApi.create({
-            clubId: targetClubObj.backendId,
-            type: backendType,
-            title: postForm.title || 'Super Admin Notice',
-            content: postForm.content,
-            image: postForm.imageUrl?.startsWith('data:') ? '' : (postForm.imageUrl || ''),
-            actionText: postForm.actionText || '',
-            actionUrl: postForm.actionUrl || '',
-            eventDate: postForm.eventDate || '',
-            eventTime: postForm.eventTime || '',
-            eventLocation: postForm.eventLocation || ''
-          })
+        const registrationType =
+          postForm.type === 'volunteer'
+            ? 'volunteer'
+            : postForm.type === 'registration' || postForm.type === 'event'
+            ? 'single'
+            : 'none'
 
-          if (res?.post) {
-            createdBackendPost = {
-              id: res.post._id,
-              backendId: res.post._id,
-              targetClub: res.post.clubId?.name || targetClubObj.name,
-              author: res.post.authorId?.name || superAdminProfile.name,
-              title: res.post.title,
-              content: res.post.content,
-              type: res.post.type,
-              mediaType: postForm.mediaType,
-              imageUrl: res.post.image || postForm.imageUrl,
-              videoUrl: postForm.videoUrl,
-              date: 'Today'
-            }
+        const actionText =
+          postForm.actionText?.trim() ||
+          (registrationType === 'volunteer'
+            ? 'Register as Volunteer'
+            : registrationType === 'single'
+            ? 'Register Now'
+            : '')
+
+        const res = await postsApi.create({
+          clubId: targetClubObj?.backendId || null,
+          type: backendType,
+          category: targetClubObj?.category || postForm.clubCategory || 'general',
+          title: postForm.title.trim(),
+          content: postForm.content.trim(),
+          image: postForm.imageUrl || '',
+          video: postForm.videoUrl || '',
+          registrationType,
+          actionText,
+          actionUrl: registrationType !== 'none' ? '#' : postForm.actionUrl || '',
+          eventDate: postForm.eventDate || '',
+          eventTime: postForm.eventTime || '',
+          eventLocation: postForm.eventLocation || ''
+        })
+
+        if (res?.post) {
+          createdBackendPost = {
+            id: res.post._id,
+            backendId: res.post._id,
+            targetClub: res.post.clubId?.name || 'All Campus (Super Admin)',
+            author: res.post.authorId?.name || superAdminProfile.name,
+            title: res.post.title,
+            content: res.post.content,
+            type: res.post.type,
+            mediaType: postForm.mediaType,
+            imageUrl: res.post.image || postForm.imageUrl,
+            videoUrl: res.post.video || postForm.videoUrl,
+            date: 'Today'
           }
-        } catch (err) {
-          showToast(err?.message || 'Failed to publish post to server.')
-          return
         }
+      } catch (err) {
+        showToast(err?.message || 'Failed to publish post to server.')
+        return
       }
     }
 
@@ -502,6 +525,19 @@ function SuperAdmin() {
     })
     window.dispatchEvent(new Event('hivex-post-created'))
     showToast('Post published successfully across campus!')
+  }
+
+  // Handle Approve/Reject Campus / Volunteer Registration
+  const handleUpdateCampusRegStatus = async (regId, status) => {
+    try {
+      const res = await registrationsApi.updateStatus(regId, status)
+      setCampusRegistrations((prev) =>
+        prev.map((r) => (r._id === regId ? res?.registration || { ...r, status } : r))
+      )
+      showToast(`Registration ${status}!`)
+    } catch (err) {
+      showToast(err?.message || 'Failed to update registration status.')
+    }
   }
 
   // Handle Create New Club
@@ -762,6 +798,18 @@ function SuperAdmin() {
           onClick={() => setActiveTab('create-post')}
         >
           📝 Post & Media Publisher
+        </button>
+
+        <button
+          className={`sa-tab-btn ${activeTab === 'registrations' ? 'active' : ''}`}
+          onClick={() => setActiveTab('registrations')}
+        >
+          🤝 Volunteer & Registrations
+          {campusRegistrations.filter((r) => r.status === 'pending').length > 0 && (
+            <span className="badge-pill">
+              {campusRegistrations.filter((r) => r.status === 'pending').length}
+            </span>
+          )}
         </button>
 
         <button
@@ -1026,10 +1074,11 @@ function SuperAdmin() {
                   value={postForm.type}
                   onChange={(e) => setPostForm({ ...postForm, type: e.target.value })}
                 >
+                  <option value="general">💬 Simple Post</option>
                   <option value="announcement">📢 General Announcement</option>
+                  <option value="volunteer">🤝 Volunteer Registration Post</option>
                   <option value="event">📅 Scheduled Event</option>
                   <option value="registration">⚡ Hackathon / Competition Registration</option>
-                  <option value="volunteer">🤝 Volunteer Drive Call</option>
                 </select>
               </div>
             </div>
@@ -1136,11 +1185,11 @@ function SuperAdmin() {
               </div>
             )}
 
-            {/* Optional Event Details */}
-            {postForm.type === 'event' && (
+            {/* Optional Event / Volunteer Schedule Details */}
+            {(postForm.type === 'event' || postForm.type === 'volunteer' || postForm.type === 'registration') && (
               <div className="sa-form-row">
                 <div className="sa-form-group">
-                  <label>Event Date & Time</label>
+                  <label>Date & Time</label>
                   <input
                     type="text"
                     placeholder="e.g. SEP 24, 04:00 PM"
@@ -1149,7 +1198,7 @@ function SuperAdmin() {
                   />
                 </div>
                 <div className="sa-form-group">
-                  <label>Event Location / Venue</label>
+                  <label>Location / Venue</label>
                   <input
                     type="text"
                     placeholder="e.g. Main Auditorium"
@@ -1164,6 +1213,81 @@ function SuperAdmin() {
               🚀 Broadcast & Publish Post
             </button>
           </form>
+        </section>
+      )}
+
+      {/* TAB: VOLUNTEER & CAMPUS REGISTRATIONS */}
+      {activeTab === 'registrations' && (
+        <section className="sa-section-card pop-in">
+          <div className="sa-section-header">
+            <h2>🤝 Volunteer & Post/Event Registrations ({campusRegistrations.length})</h2>
+          </div>
+
+          {campusRegistrations.length === 0 ? (
+            <p style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>
+              No student or volunteer registrations submitted yet.
+            </p>
+          ) : (
+            <div style={{ display: 'grid', gap: '12px' }}>
+              {campusRegistrations.map((reg) => {
+                const targetTitle =
+                  reg.eventId?.title ||
+                  reg.postId?.title ||
+                  (reg.postId?.content ? reg.postId.content.slice(0, 50) : 'Campus Registration')
+
+                return (
+                  <div key={reg._id} className="admin-item-card">
+                    <div className="admin-item-user">
+                      <div className="admin-user-avatar">{(reg.name || 'S').charAt(0)}</div>
+                      <div className="admin-user-details">
+                        <h3>
+                          {reg.name}{' '}
+                          <span className="admin-club-tag" style={{ marginLeft: '6px' }}>
+                            {reg.registrationType === 'volunteer' ? '🤝 Volunteer' : reg.registrationType || 'Registration'}
+                          </span>
+                        </h3>
+                        <p>
+                          Roll: {reg.rollNumber} • {reg.className || reg.division} • {reg.email}
+                          {reg.phone ? ` • 📞 ${reg.phone}` : ''}
+                        </p>
+                        <small style={{ color: 'var(--primary)', fontWeight: '700' }}>
+                          {reg.clubId?.name || 'All Campus (Super Admin)'} — {targetTitle}
+                        </small>
+                        {reg.message && (
+                          <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: '#4b5563' }}>
+                            <strong>Note:</strong> {reg.message}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="admin-actions">
+                      {reg.status === 'pending' ? (
+                        <>
+                          <button
+                            className="sa-action-btn approve"
+                            onClick={() => handleUpdateCampusRegStatus(reg._id, 'approved')}
+                          >
+                            ✅ Approve
+                          </button>
+                          <button
+                            className="sa-action-btn reject"
+                            onClick={() => handleUpdateCampusRegStatus(reg._id, 'rejected')}
+                          >
+                            ❌ Reject
+                          </button>
+                        </>
+                      ) : (
+                        <span className="admin-club-tag" style={{ textTransform: 'uppercase' }}>
+                          {reg.status}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
         </section>
       )}
 

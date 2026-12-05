@@ -1,70 +1,86 @@
 import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { notificationsApi } from '../services/api'
-import { isUserLoggedIn } from '../utils/auth'
+import { isUserLoggedIn, getLoggedInStudent, onAuthStateChange } from '../utils/auth'
 import './NotificationsModal.css'
 
-function NotificationsModal({ isOpen, onClose }) {
-  const [notifications, setNotifications] = useState(() => {
-    try {
-      const savedNotifications = JSON.parse(
-        localStorage.getItem('hivex-notifications') || '[]'
-      )
+const getDefaultGuestNotifications = () => {
+  try {
+    const savedNotifications = JSON.parse(
+      localStorage.getItem('hivex-notifications') || '[]'
+    )
+    const notificationsCleared =
+      localStorage.getItem('hivex-notifications-cleared') === 'true'
 
-      const notificationsCleared =
-        localStorage.getItem('hivex-notifications-cleared') === 'true'
-
-      const defaultNotifications = [
-        {
-          id: 'default-1',
-          title: 'Hackathon Registration Open!',
-          club: 'Coding Club',
-          time: '10m ago',
-          unread: true,
-          type: 'club-announcement',
-          desc: 'Team registrations for CodeSprint 2026 are now live on HiveX.'
-        },
-        {
-          id: 'default-2',
-          title: 'Audition Venue Updated',
-          club: 'Cultural Club',
-          time: '1h ago',
-          unread: true,
-          type: 'event-reminder',
-          desc: 'Dance auditions shifted to Main Stage OAT.'
-        },
-        {
-          id: 'default-3',
-          title: 'Match Schedule Released',
-          club: 'Sports Club',
-          time: '3h ago',
-          unread: false,
-          type: 'club-announcement',
-          desc: 'Check football group A fixtures inside the club page.'
-        },
-        {
-          id: 'default-4',
-          title: 'Volunteer Call Out',
-          club: 'Robotics Club',
-          time: '1d ago',
-          unread: false,
-          type: 'club-announcement',
-          desc: 'Need 10 student volunteers for TechFest logistics.'
-        }
-      ]
-
-      if (savedNotifications.length > 0) {
-        return savedNotifications
+    const defaultNotifications = [
+      {
+        id: 'default-1',
+        title: 'Hackathon Registration Open!',
+        club: 'Coding Club',
+        time: '10m ago',
+        unread: true,
+        type: 'club-announcement',
+        desc: 'Team registrations for CodeSprint 2026 are now live on HiveX.'
+      },
+      {
+        id: 'default-2',
+        title: 'Audition Venue Updated',
+        club: 'Cultural Club',
+        time: '1h ago',
+        unread: true,
+        type: 'event-reminder',
+        desc: 'Dance auditions shifted to Main Stage OAT.'
+      },
+      {
+        id: 'default-3',
+        title: 'Match Schedule Released',
+        club: 'Sports Club',
+        time: '3h ago',
+        unread: false,
+        type: 'club-announcement',
+        desc: 'Check football group A fixtures inside the club page.'
+      },
+      {
+        id: 'default-4',
+        title: 'Volunteer Call Out',
+        club: 'Robotics Club',
+        time: '1d ago',
+        unread: false,
+        type: 'club-announcement',
+        desc: 'Need 10 student volunteers for TechFest logistics.'
       }
+    ]
 
-      if (notificationsCleared) {
-        return []
-      }
-
-      return defaultNotifications
-    } catch {
+    if (savedNotifications.length > 0) {
+      return savedNotifications
+    }
+    if (notificationsCleared) {
       return []
     }
-  })
+    return defaultNotifications
+  } catch {
+    return []
+  }
+}
+
+function NotificationsModal({ isOpen, onClose }) {
+  const navigate = useNavigate()
+  const [loggedUser, setLoggedUser] = useState(getLoggedInStudent)
+  const [notifications, setNotifications] = useState(() =>
+    isUserLoggedIn() ? [] : getDefaultGuestNotifications()
+  )
+
+  useEffect(() => {
+    const unsub = onAuthStateChange((isAuth, user) => {
+      setLoggedUser(user)
+      if (!isAuth) {
+        setNotifications(getDefaultGuestNotifications())
+      } else {
+        setNotifications([])
+      }
+    })
+    return unsub
+  }, [])
 
   useEffect(() => {
     if (!isOpen || !isUserLoggedIn()) return
@@ -80,6 +96,7 @@ function NotificationsModal({ isOpen, onClose }) {
           backendId: n._id,
           title: n.title,
           club: n.clubId?.name || 'HiveX',
+          clubUsername: n.clubId?.username || '',
           time: n.createdAt
             ? new Date(n.createdAt).toLocaleString([], {
                 month: 'short',
@@ -92,11 +109,15 @@ function NotificationsModal({ isOpen, onClose }) {
           type: n.queryId?.reply ? 'club-reply' : n.type || 'club-announcement',
           desc: n.description || '',
           question: n.queryId?.question || '',
-          reply: n.queryId?.reply || ''
+          reply: n.queryId?.reply || '',
+          joinRequestId: n.joinRequestId?._id || n.joinRequestId || null,
+          joinRequestStatus: n.joinRequestId?.status || null
         }))
 
         setNotifications((prev) => {
-          const localOnly = prev.filter((item) => !item.backendId)
+          const localOnly = prev.filter(
+            (item) => !item.backendId && !String(item.id || '').startsWith('default-')
+          )
           return [...mapped, ...localOnly]
         })
       } catch (err) {
@@ -105,8 +126,10 @@ function NotificationsModal({ isOpen, onClose }) {
     }
 
     fetchBackendNotifications()
+    window.addEventListener('focus', fetchBackendNotifications)
     return () => {
       isMounted = false
+      window.removeEventListener('focus', fetchBackendNotifications)
     }
   }, [isOpen])
 
@@ -329,6 +352,41 @@ function NotificationsModal({ isOpen, onClose }) {
                     <p>
                       {n.desc}
                     </p>
+
+                    {n.type === 'membership' && (
+                      <div className="membership-notif-footer">
+                        {n.title?.toLowerCase().includes('accepted') && (
+                          <span className="membership-status-pill accepted">
+                            ✓ Accepted
+                          </span>
+                        )}
+                        {n.title?.toLowerCase().includes('rejected') && (
+                          <span className="membership-status-pill rejected">
+                            ✕ Rejected
+                          </span>
+                        )}
+                        {(loggedUser?.role === 'club-admin' ||
+                          loggedUser?.role === 'super-admin') &&
+                          n.title?.toLowerCase().includes('new join request') && (
+                            <button
+                              type="button"
+                              className="membership-review-btn"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                markAsRead(n.id)
+                                onClose()
+                                navigate(
+                                  n.clubUsername
+                                    ? `/club-admin/${n.clubUsername}?tab=members`
+                                    : '/club-admin?tab=members'
+                                )
+                              }}
+                            >
+                              Review Join Request →
+                            </button>
+                          )}
+                      </div>
+                    )}
 
 
                     {/* CLUB REPLY */}

@@ -3,7 +3,8 @@ import {
   BrowserRouter,
   Routes,
   Route,
-  useLocation
+  useLocation,
+  useNavigate
 } from 'react-router-dom'
 
 import Navbar from './components/Navbar'
@@ -39,6 +40,7 @@ import SuperAdmin from './pages/SuperAdmin'
 
 function AppContent() {
   const location = useLocation()
+  const navigate = useNavigate()
 
   const isAuthPage =
     location.pathname === '/login' ||
@@ -57,8 +59,21 @@ function AppContent() {
     clubName: '',
     eventName: '',
     registrationType: 'Registration',
-    eventId: null
+    isClosed: false,
+    eventId: null,
+    postId: null
   })
+
+  const openRegistrationModal = (data) =>
+    setRegistrationData({
+      isOpen: true,
+      clubName: data.clubName,
+      eventName: data.eventName,
+      registrationType: data.registrationType,
+      isClosed: data.isClosed,
+      eventId: data.eventId || null,
+      postId: data.postId || null
+    })
 
   const [isRegistrationsOpen, setIsRegistrationsOpen] = useState(false)
   const [isRsvpsOpen, setIsRsvpsOpen] = useState(false)
@@ -119,20 +134,7 @@ function AppContent() {
         {/* MAIN PAGES */}
         <Route
           path="/"
-          element={
-            <Home
-              onRegister={(data) =>
-                setRegistrationData({
-                  isOpen: true,
-                  clubName: data.clubName,
-                  eventName: data.eventName,
-                  registrationType: data.registrationType,
-                  isClosed: data.isClosed,
-                  eventId: data.eventId || null
-                })
-              }
-            />
-          }
+          element={<Home onRegister={openRegistrationModal} />}
         />
 
         <Route
@@ -147,20 +149,7 @@ function AppContent() {
 
         <Route
           path="/clubs/:clubId"
-          element={
-            <ClubPage
-              onRegister={(data) =>
-                setRegistrationData({
-                  isOpen: true,
-                  clubName: data.clubName,
-                  eventName: data.eventName,
-                  registrationType: data.registrationType,
-                  isClosed: data.isClosed,
-                  eventId: data.eventId || null
-                })
-              }
-            />
-          }
+          element={<ClubPage onRegister={openRegistrationModal} />}
         />
 
         <Route
@@ -183,20 +172,7 @@ function AppContent() {
 
         <Route
           path="/fests/:festId"
-          element={
-            <Spandan
-              onRegister={(data) =>
-                setRegistrationData({
-                  isOpen: true,
-                  clubName: data.clubName,
-                  eventName: data.eventName,
-                  registrationType: data.registrationType,
-                  isClosed: data.isClosed,
-                  eventId: data.eventId || null
-                })
-              }
-            />
-          }
+          element={<Spandan onRegister={openRegistrationModal} />}
         />
 
         <Route
@@ -295,10 +271,12 @@ function AppContent() {
             clubName={registrationData.clubName}
             eventName={registrationData.eventName}
             eventId={registrationData.eventId}
+            postId={registrationData.postId}
             registrationType={
               registrationData.registrationType || 'single'
             }
             isClosed={registrationData.isClosed || false}
+            onOpenLogin={() => navigate('/login')}
             onClose={() =>
               setRegistrationData({
                 isOpen: false,
@@ -306,7 +284,8 @@ function AppContent() {
                 eventName: '',
                 registrationType: 'single',
                 isClosed: false,
-                eventId: null
+                eventId: null,
+                postId: null
               })
             }
           />

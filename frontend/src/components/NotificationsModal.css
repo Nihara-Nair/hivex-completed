@@ -112,6 +112,51 @@
   color: #374151;
   line-height: 1.4;
 }
+
+.membership-notif-footer {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.membership-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  border: 1.5px solid var(--text-dark);
+}
+
+.membership-status-pill.accepted {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.membership-status-pill.rejected {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.membership-review-btn {
+  padding: 5px 11px;
+  border: 1.5px solid var(--text-dark);
+  border-radius: 8px;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 2px 2px 0px var(--text-dark);
+}
+
+.membership-review-btn:hover {
+  background: var(--primary-hover);
+}
 /* =========================================
    NOTIFICATION ACTIONS
    ========================================= */

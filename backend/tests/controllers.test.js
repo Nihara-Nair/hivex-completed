@@ -197,3 +197,472 @@ test('registration: full events reject new sign-ups', async () => {
   assert.equal(res.code, 400)
   assert.match(res.body.message, /full/i)
 })
+
+test('registration approval: adds approved student to club.members once', async () => {
+  let clubSaved = 0
+  const club = { _id: 'c1', adminId: idObj('admin1'), members: [], save: async () => { clubSaved++ } }
+  const regDoc = {
+    _id: 'r1',
+    eventId: { _id: 'e1', title: 'Auditions' },
+    clubId: 'c1',
+    studentId: idObj('s1'),
+    status: 'pending',
+    save: async () => {}
+  }
+  mock('Event', { findById: async () => ({ _id: 'e1', clubId: 'c1' }) })
+  mock('Club', { findById: async () => club })
+  mock('Notification', { create: async () => ({}) })
+  mock('Registration', {
+    findById: () => chain(regDoc)
+  })
+  delete require.cache[require.resolve('../controllers/registrationController')]
+  const { updateRegistrationStatus } = require('../controllers/registrationController')
+
+  const res = makeRes()
+  await updateRegistrationStatus(
+    { params: { registrationId: 'r1' }, body: { status: 'approved' }, user: user('admin1', 'club-admin') },
+    res
+  )
+  assert.equal(res.code, 200)
+  assert.equal(club.members.length, 1)
+  assert.equal(club.members[0].toString(), 's1')
+  assert.equal(clubSaved, 1)
+
+  // Re-approving does not duplicate the member
+  await updateRegistrationStatus(
+    { params: { registrationId: 'r1' }, body: { status: 'approved' }, user: user('admin1', 'club-admin') },
+    makeRes()
+  )
+  assert.equal(club.members.length, 1)
+  assert.equal(clubSaved, 1)
+})
+
+// ---------- club join requests ----------
+test('joinClub: creates pending request and notifies respective club admin without adding to members', async () => {
+  let createdRequest = null
+  const createdNotifications = []
+  const club = { _id: 'c1', name: 'Folklok', adminId: idObj('admin1'), members: [] }
+
+  mock('Club', { findById: async () => club })
+  mock('User', {})
+  mock('ClubJoinRequest', {
+    findOne: async () => null,
+    create: async (data) => {
+      createdRequest = { _id: 'jr1', ...data }
+      return createdRequest
+    },
+    findById: () => chain({ _id: 'jr1', status: 'pending' })
+  })
+  mock('Notification', {
+    create: async (data) => {
+      createdNotifications.push(data)
+      return data
+    }
+  })
+
+  delete require.cache[require.resolve('../controllers/clubController')]
+  const { joinClub } = require('../controllers/clubController')
+
+  const res = makeRes()
+  await joinClub(
+    {
+      params: { clubId: 'c1' },
+      body: {},
+      user: { ...user('s1', 'student'), name: 'Aarav', rollNumber: 'CS101' }
+    },
+    res
+  )
+
+  assert.equal(res.code, 201)
+  assert.equal(res.body.status, 'pending')
+  assert.equal(club.members.length, 0)
+  assert.equal(createdRequest.status, 'pending')
+  assert.equal(createdNotifications.length, 1)
+  assert.equal(createdNotifications[0].studentId.toString(), 'admin1')
+  assert.equal(createdNotifications[0].type, 'membership')
+  assert.match(createdNotifications[0].title, /Folklok/)
+})
+
+test('joinClub: rejects duplicate pending request and allows re-applying after rejection', async () => {
+  const createdNotifications = []
+  const club = { _id: 'c1', name: 'Folklok', adminId: idObj('admin1'), members: [] }
+  const existingReq = {
+    _id: 'jr1',
+    clubId: 'c1',
+    studentId: idObj('s1'),
+    status: 'pending',
+    save: async () => {}
+  }
+
+  mock('Club', { findById: async () => club })
+  mock('User', {})
+  mock('ClubJoinRequest', {
+    findOne: async () => existingReq,
+    findById: () => chain(existingReq)
+  })
+  mock('Notification', {
+    create: async (data) => {
+      createdNotifications.push(data)
+      return data
+    }
+  })
+
+  delete require.cache[require.resolve('../controllers/clubController')]
+  const { joinClub } = require('../controllers/clubController')
+
+  let res = makeRes()
+  await joinClub(
+    { params: { clubId: 'c1' }, body: {}, user: { ...user('s1', 'student'), name: 'Aarav' } },
+    res
+  )
+  assert.equal(res.code, 400)
+  assert.match(res.body.message, /pending/i)
+
+  existingReq.status = 'rejected'
+  res = makeRes()
+  await joinClub(
+    { params: { clubId: 'c1' }, body: {}, user: { ...user('s1', 'student'), name: 'Aarav' } },
+    res
+  )
+  assert.equal(res.code, 201)
+  assert.equal(existingReq.status, 'pending')
+  assert.equal(createdNotifications.length, 1)
+})
+
+test('getClubJoinRequests: only respective club admin or super-admin allowed', async () => {
+  const club = { _id: 'c1', name: 'Folklok', adminId: idObj('admin1') }
+  mock('Club', { findById: async () => club })
+  mock('User', {})
+  mock('ClubJoinRequest', { find: () => chain([{ _id: 'jr1', status: 'pending' }]) })
+  mock('Notification', {})
+
+  delete require.cache[require.resolve('../controllers/clubController')]
+  const { getClubJoinRequests } = require('../controllers/clubController')
+
+  let res = makeRes()
+  await getClubJoinRequests({ params: { clubId: 'c1' }, user: user('otherAdmin', 'club-admin') }, res)
+  assert.equal(res.code, 403)
+
+  res = makeRes()
+  await getClubJoinRequests({ params: { clubId: 'c1' }, user: user('admin1', 'club-admin') }, res)
+  assert.equal(res.code, 200)
+  assert.equal(res.body.length, 1)
+})
+
+test('respondToJoinRequest: accepting notifies student and adds them to club.members', async () => {
+  const createdNotifications = []
+  let clubSaved = 0
+  const club = {
+    _id: 'c1',
+    name: 'Folklok',
+    adminId: idObj('admin1'),
+    members: [],
+    save: async () => { clubSaved++ },
+    toObject() { return { _id: 'c1', name: 'Folklok', adminId: this.adminId, members: this.members } }
+  }
+  const joinReq = {
+    _id: 'jr1',
+    clubId: 'c1',
+    studentId: idObj('s1'),
+    status: 'pending',
+    save: async () => {}
+  }
+
+  mock('Club', {
+    findById: () => {
+      const q = chain(club)
+      q.then = (res, rej) => Promise.resolve(club).then(res, rej)
+      return q
+    }
+  })
+  mock('User', {})
+  mock('ClubJoinRequest', {
+    findById: (id) => {
+      const q = chain(joinReq)
+      q.then = (res, rej) => Promise.resolve(joinReq).then(res, rej)
+      return q
+    }
+  })
+  mock('Notification', {
+    create: async (data) => {
+      createdNotifications.push(data)
+      return data
+    },
+    updateMany: async () => ({})
+  })
+
+  delete require.cache[require.resolve('../controllers/clubController')]
+  const { respondToJoinRequest } = require('../controllers/clubController')
+
+  // Wrong club admin is forbidden
+  let res = makeRes()
+  await respondToJoinRequest(
+    { params: { requestId: 'jr1' }, body: { status: 'accepted' }, user: user('otherAdmin', 'club-admin') },
+    res
+  )
+  assert.equal(res.code, 403)
+  assert.equal(club.members.length, 0)
+
+  // Respective club admin accepts
+  res = makeRes()
+  await respondToJoinRequest(
+    { params: { requestId: 'jr1' }, body: { status: 'accepted' }, user: user('admin1', 'club-admin') },
+    res
+  )
+  assert.equal(res.code, 200)
+  assert.equal(joinReq.status, 'accepted')
+  assert.equal(club.members.length, 1)
+  assert.equal(club.members[0].toString(), 's1')
+  assert.equal(clubSaved, 1)
+  assert.equal(createdNotifications.length, 1)
+  assert.equal(createdNotifications[0].studentId.toString(), 's1')
+  assert.match(createdNotifications[0].title, /accepted/i)
+  assert.match(createdNotifications[0].description, /accepted/i)
+
+  // Cannot re-review already accepted request
+  res = makeRes()
+  await respondToJoinRequest(
+    { params: { requestId: 'jr1' }, body: { status: 'rejected' }, user: user('admin1', 'club-admin') },
+    res
+  )
+  assert.equal(res.code, 400)
+})
+
+test('respondToJoinRequest: rejecting notifies student and does not add to club.members', async () => {
+  const createdNotifications = []
+  let clubSaved = 0
+  const club = {
+    _id: 'c1',
+    name: 'Folklok',
+    adminId: idObj('admin1'),
+    members: [],
+    save: async () => { clubSaved++ },
+    toObject() { return { _id: 'c1', name: 'Folklok', adminId: this.adminId, members: this.members } }
+  }
+  const joinReq = {
+    _id: 'jr2',
+    clubId: 'c1',
+    studentId: idObj('s2'),
+    status: 'pending',
+    save: async () => {}
+  }
+
+  mock('Club', {
+    findById: () => {
+      const q = chain(club)
+      q.then = (res, rej) => Promise.resolve(club).then(res, rej)
+      return q
+    }
+  })
+  mock('User', {})
+  mock('ClubJoinRequest', {
+    findById: () => {
+      const q = chain(joinReq)
+      q.then = (res, rej) => Promise.resolve(joinReq).then(res, rej)
+      return q
+    }
+  })
+  mock('Notification', {
+    create: async (data) => {
+      createdNotifications.push(data)
+      return data
+    },
+    updateMany: async () => ({})
+  })
+
+  delete require.cache[require.resolve('../controllers/clubController')]
+  const { respondToJoinRequest } = require('../controllers/clubController')
+
+  const res = makeRes()
+  await respondToJoinRequest(
+    { params: { requestId: 'jr2' }, body: { status: 'rejected' }, user: user('admin1', 'club-admin') },
+    res
+  )
+  assert.equal(res.code, 200)
+  assert.equal(joinReq.status, 'rejected')
+  assert.equal(club.members.length, 0)
+  assert.equal(clubSaved, 0)
+  assert.equal(createdNotifications.length, 1)
+  assert.equal(createdNotifications[0].studentId.toString(), 's2')
+  assert.match(createdNotifications[0].title, /rejected/i)
+  assert.match(createdNotifications[0].description, /rejected/i)
+})
+
+// ---------- posts & volunteer registrations ----------
+test('createPost: students are forbidden, club-admin posts for assigned club, super-admin can broadcast campus-wide', async () => {
+  const createdPosts = []
+  const createdNotifs = []
+  const club1 = { _id: 'a'.repeat(24), name: 'Sathi', category: 'social', adminId: idObj('admin1'), members: [idObj('s1')] }
+  const club2 = { _id: 'b'.repeat(24), name: 'Folklok', category: 'culture', adminId: idObj('admin2'), members: [] }
+
+  mock('Post', {
+    create: async (data) => {
+      const doc = { _id: 'p1', ...data }
+      createdPosts.push(doc)
+      return doc
+    },
+    findById: () => chain({ _id: 'p1', ...createdPosts[createdPosts.length - 1] })
+  })
+  mock('Club', {
+    findById: async (id) => (id === club1._id ? club1 : id === club2._id ? club2 : null),
+    findOne: async ({ adminId }) => (adminId.toString() === 'admin1' ? club1 : null)
+  })
+  mock('User', {
+    find: () => chain([{ _id: idObj('s1') }, { _id: idObj('admin1') }])
+  })
+  mock('Comment', {})
+  mock('Registration', {})
+  mock('Notification', {
+    insertMany: async (items) => {
+      createdNotifs.push(...items)
+      return items
+    }
+  })
+
+  delete require.cache[require.resolve('../controllers/postController')]
+  const { createPost } = require('../controllers/postController')
+
+  // Student rejected
+  let res = makeRes()
+  await createPost(
+    { body: { content: 'Hello campus', type: 'general' }, user: user('s1', 'student') },
+    res
+  )
+  assert.equal(res.code, 403)
+
+  // Club admin cannot post for another club
+  res = makeRes()
+  await createPost(
+    { body: { clubId: club2._id, content: 'Not mine', type: 'general' }, user: user('admin1', 'club-admin') },
+    res
+  )
+  assert.equal(res.code, 403)
+
+  // Club admin creates volunteer post for assigned club (even without explicit clubId)
+  res = makeRes()
+  await createPost(
+    {
+      body: { type: 'volunteer', title: 'Exam Scribe Drive', content: 'Need 10 scribes' },
+      user: user('admin1', 'club-admin')
+    },
+    res
+  )
+  assert.equal(res.code, 201)
+  assert.equal(createdPosts[0].clubId, club1._id)
+  assert.equal(createdPosts[0].type, 'volunteer')
+  assert.equal(createdPosts[0].registrationType, 'volunteer')
+  assert.equal(createdPosts[0].actionText, 'Register as Volunteer')
+  assert.equal(createdNotifs.length, 1)
+
+  // Super admin creates campus-wide simple post with no clubId
+  res = makeRes()
+  await createPost(
+    {
+      body: { clubId: null, type: 'general', content: 'Campus closed tomorrow at 5 PM.' },
+      user: user('sa1', 'super-admin')
+    },
+    res
+  )
+  assert.equal(res.code, 201)
+  assert.equal(createdPosts[1].clubId, null)
+  assert.equal(createdPosts[1].type, 'general')
+  assert.equal(createdPosts[1].actionText, '')
+})
+
+test('registerForPost: supports volunteer post registration, enforces uniqueness and closed state, and allows approval', async () => {
+  const createdRegs = []
+  const createdNotifs = []
+  const volunteerPost = {
+    _id: 'p1',
+    clubId: null,
+    authorId: idObj('sa1'),
+    type: 'volunteer',
+    registrationType: 'volunteer',
+    title: 'Annual Fest Volunteers',
+    isClosed: false,
+    capacity: 0
+  }
+  const simplePost = {
+    _id: 'p2',
+    clubId: null,
+    authorId: idObj('sa1'),
+    type: 'general',
+    registrationType: '',
+    title: 'Notice',
+    isClosed: false
+  }
+
+  mock('Event', {})
+  mock('Club', {})
+  mock('Post', {
+    findById: async (id) => (id === 'p1' ? volunteerPost : id === 'p2' ? simplePost : null)
+  })
+  mock('Notification', {
+    create: async (data) => {
+      createdNotifs.push(data)
+      return data
+    }
+  })
+  mock('Registration', {
+    findOne: async ({ postId, studentId }) =>
+      createdRegs.find((r) => r.postId === postId && r.studentId.toString() === studentId.toString()) || null,
+    create: async (data) => {
+      const doc = { _id: 'reg1', status: 'pending', ...data, save: async () => {} }
+      createdRegs.push(doc)
+      return doc
+    },
+    findById: (id) => {
+      const found = createdRegs.find((r) => r._id === id)
+      return chain(found ? { ...found, postId: { _id: 'p1', title: 'Annual Fest Volunteers' } } : null)
+    }
+  })
+
+  delete require.cache[require.resolve('../controllers/registrationController')]
+  const { registerForPost, updateRegistrationStatus } = require('../controllers/registrationController')
+
+  const studentUser = {
+    ...user('s1', 'student'),
+    rollNumber: 'FC101',
+    email: 's1@hivex.com',
+    year: '2nd Year',
+    division: 'A'
+  }
+
+  // Plain simple post rejects registration
+  let res = makeRes()
+  await registerForPost({ params: { postId: 'p2' }, body: {}, user: studentUser }, res)
+  assert.equal(res.code, 400)
+
+  // Volunteer post succeeds
+  res = makeRes()
+  await registerForPost(
+    { params: { postId: 'p1' }, body: { phone: '9876543210', message: 'Happy to help' }, user: studentUser },
+    res
+  )
+  assert.equal(res.code, 201)
+  assert.equal(createdRegs[0].registrationType, 'volunteer')
+  assert.equal(createdRegs[0].postId, 'p1')
+  assert.equal(createdNotifs.length, 2) // student + super-admin author
+
+  // Duplicate registration rejected
+  res = makeRes()
+  await registerForPost({ params: { postId: 'p1' }, body: {}, user: studentUser }, res)
+  assert.equal(res.code, 400)
+
+  // Closed volunteer post rejects registration
+  volunteerPost.isClosed = true
+  res = makeRes()
+  await registerForPost(
+    { params: { postId: 'p1' }, body: {}, user: { ...studentUser, _id: idObj('s2') } },
+    res
+  )
+  assert.equal(res.code, 400)
+
+  // Super admin can approve campus-wide volunteer registration
+  res = makeRes()
+  await updateRegistrationStatus(
+    { params: { registrationId: 'reg1' }, body: { status: 'approved' }, user: user('sa1', 'super-admin') },
+    res
+  )
+  assert.equal(res.code, 200)
+})

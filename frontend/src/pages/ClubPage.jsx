@@ -21,16 +21,9 @@ function ClubPage({ onRegister }) {
     actionName: ''
   })
 
-  const [joined, setJoined] = useState(() => {
-    const savedClubs = localStorage.getItem('hivex-joined-clubs')
-    if (!savedClubs) return false
-    try {
-      const joinedClubs = JSON.parse(savedClubs)
-      return joinedClubs.includes(clubId)
-    } catch {
-      return false
-    }
-  })
+  const [joined, setJoined] = useState(false)
+  const [joinStatus, setJoinStatus] = useState('none') // 'none' | 'pending' | 'accepted' | 'rejected'
+  const [joinLoading, setJoinLoading] = useState(false)
 
   /* LOAD POSTS CREATED BY CLUB ADMIN FOR THIS SPECIFIC CLUB */
   const [adminPosts, setAdminPosts] = useState(() => {
@@ -52,15 +45,16 @@ function ClubPage({ onRegister }) {
 
   // Only the super admin, or the admin assigned to THIS club, may manage it
   const loggedStudent = getLoggedInStudent()
+  const currentUserId = loggedStudent?._id || loggedStudent?.id
   const canManageClub =
     isUserLoggedIn() &&
     (loggedStudent?.role === 'super-admin' ||
       (loggedStudent?.role === 'club-admin' &&
         !!backendClub &&
-        (backendClub.adminId?._id === loggedStudent?._id ||
-          backendClub.adminId === loggedStudent?._id)))
+        (backendClub.adminId?._id === currentUserId ||
+          backendClub.adminId === currentUserId)))
 
-  // Load backend club record, membership, club posts & events
+  // Load backend club record, membership, join request status, club posts & events
   useEffect(() => {
     const loadBackendClubData = async () => {
       try {
@@ -77,13 +71,26 @@ function ClubPage({ onRegister }) {
           if (match) {
             setBackendClub(match)
 
-            // Check if user is a member via backend
+            // Check if user is a member or has a pending/rejected join request via backend
             if (isUserLoggedIn()) {
-              const myClubs = await clubsApi.getMyClubs().catch(() => [])
-              if (Array.isArray(myClubs)) {
-                const isMem = myClubs.some((c) => c._id === match._id)
-                setJoined(isMem)
+              const [myClubs, myRequests] = await Promise.all([
+                clubsApi.getMyClubs().catch(() => []),
+                clubsApi.getMyJoinRequests().catch(() => [])
+              ])
+              const isMem = Array.isArray(myClubs) && myClubs.some((c) => c._id === match._id)
+              if (isMem) {
+                setJoined(true)
+                setJoinStatus('accepted')
+              } else {
+                setJoined(false)
+                const matchingReq = Array.isArray(myRequests)
+                  ? myRequests.find((r) => (r.clubId?._id || r.clubId) === match._id)
+                  : null
+                setJoinStatus(matchingReq?.status || 'none')
               }
+            } else {
+              setJoined(false)
+              setJoinStatus('none')
             }
 
             // Fetch club posts from backend
@@ -91,20 +98,25 @@ function ClubPage({ onRegister }) {
             if (Array.isArray(clubPosts)) {
               const mappedPosts = clubPosts.map((p) => ({
                 id: p._id,
-                title: p.title,
-                content: p.content,
-                type: p.type || 'announcement',
+                postId: p._id,
+                title: p.title || '',
+                content: p.content || '',
+                type: p.type || 'general',
                 likes: Array.isArray(p.likes) ? p.likes.length : 0,
-                comments: 0,
-                actionText: p.actionText || '',
+                comments: p.commentsCount ?? 0,
+                registrationsCount: p.registrationsCount ?? 0,
+                registrationType: p.registrationType || (p.type === 'volunteer' ? 'volunteer' : ''),
+                actionText:
+                  p.actionText ||
+                  (p.type === 'volunteer' ? 'Register as Volunteer' : ''),
                 actionUrl: p.actionUrl || '#',
                 eventDate: p.eventDate || '',
                 eventTime: p.eventTime || '',
                 eventLocation: p.eventLocation || '',
                 imageUrl: p.image || '',
                 imageSrc: p.image || '',
-                videoUrl: '',
-                isClosed: false
+                videoUrl: p.video || '',
+                isClosed: Boolean(p.isClosed)
               }))
               setAdminPosts(mappedPosts)
             }
@@ -114,6 +126,7 @@ function ClubPage({ onRegister }) {
             if (Array.isArray(events)) {
               const mappedEvents = events.map((e) => ({
                 id: e._id,
+                eventId: e._id,
                 title: e.title,
                 content: e.description,
                 type: 'event',
@@ -149,12 +162,18 @@ function ClubPage({ onRegister }) {
     loadLocal()
 
     window.addEventListener('storage', loadLocal)
+    window.addEventListener('focus', loadBackendClubData)
+    window.addEventListener('hivex-auth-change', loadBackendClubData)
     window.addEventListener('hivex-clubs-updated', loadBackendClubData)
+    window.addEventListener('hivex-join-requests-updated', loadBackendClubData)
     window.addEventListener('hivex-events-updated', loadBackendClubData)
     window.addEventListener('hivex-post-created', loadBackendClubData)
     return () => {
       window.removeEventListener('storage', loadLocal)
+      window.removeEventListener('focus', loadBackendClubData)
+      window.removeEventListener('hivex-auth-change', loadBackendClubData)
       window.removeEventListener('hivex-clubs-updated', loadBackendClubData)
+      window.removeEventListener('hivex-join-requests-updated', loadBackendClubData)
       window.removeEventListener('hivex-events-updated', loadBackendClubData)
       window.removeEventListener('hivex-post-created', loadBackendClubData)
     }
@@ -168,6 +187,7 @@ function ClubPage({ onRegister }) {
         icon: backendClub.icon || seedClub?.icon || '🎪',
         category: backendClub.category || seedClub?.category || 'general',
         description: backendClub.description || seedClub?.description || '',
+        memberCount: backendClub.memberCount ?? backendClub.members?.length ?? 0,
         posts: seedClub?.posts || []
       }
     : backendLoaded
@@ -183,7 +203,7 @@ function ClubPage({ onRegister }) {
     )
   }
 
-  /* JOIN / LEAVE CLUB WITH AUTH CHECK & ADMIN NOTIFICATION */
+  /* JOIN REQUEST / LEAVE CLUB WITH AUTH CHECK & ADMIN APPROVAL */
   const handleJoinClub = async () => {
     if (!isUserLoggedIn()) {
       setAuthModal({
@@ -193,71 +213,49 @@ function ClubPage({ onRegister }) {
       return
     }
 
-    const student = getLoggedInStudent() || {
-      name: 'Rahul Sharma',
-      email: 'student@fergusson.edu',
-      rollNumber: 'FC2024CS101',
-      course: 'B.Sc Computer Science'
+    if (!backendClub?._id) {
+      alert("This club isn't connected to the server yet. Please try again later.")
+      return
     }
 
-    const savedClubs = localStorage.getItem('hivex-joined-clubs')
-    let joinedClubs = savedClubs ? JSON.parse(savedClubs) : []
-    const clubMembersKey = `hivex-club-members-${clubId}`
-    let clubMembers = []
+    if (joinLoading) return
+
+    if (joinStatus === 'pending') {
+      alert(`⏳ Your request to join ${club.name} is already pending approval from the club admin.`)
+      return
+    }
+
     try {
-      clubMembers = JSON.parse(localStorage.getItem(clubMembersKey) || '[]')
-    } catch {}
-
-    const targetClubId = backendClub?._id || clubId
-
-    if (joined) {
-      if (backendClub?._id) {
-        try {
-          await clubsApi.leave(backendClub._id)
-        } catch (err) {
-          console.error('Failed to leave club via backend:', err)
-        }
+      setJoinLoading(true)
+      if (joined) {
+        await clubsApi.leave(backendClub._id)
+        setJoined(false)
+        setJoinStatus('none')
+        setBackendClub((prev) =>
+          prev
+            ? {
+                ...prev,
+                memberCount: Math.max(0, (prev.memberCount ?? prev.members?.length ?? 1) - 1)
+              }
+            : prev
+        )
+        window.dispatchEvent(new Event('hivex-clubs-updated'))
+        window.dispatchEvent(new Event('hivex-join-requests-updated'))
+        alert(`You have left ${club.name}.`)
+      } else {
+        await clubsApi.join(backendClub._id)
+        setJoined(false)
+        setJoinStatus('pending')
+        window.dispatchEvent(new Event('hivex-join-requests-updated'))
+        window.dispatchEvent(new Event('hivex-notifications-updated'))
+        alert(`📩 Your request to join ${club.name} has been sent to the club admin for approval!`)
       }
-
-      joinedClubs = joinedClubs.filter((id) => id !== clubId && id !== backendClub?._id)
-      clubMembers = clubMembers.filter((m) => m.email?.toLowerCase() !== student.email?.toLowerCase())
-      setJoined(false)
-      alert(`You have left ${club.name}.`)
-    } else {
-      if (backendClub?._id) {
-        try {
-          await clubsApi.join(backendClub._id)
-        } catch (err) {
-          console.error('Failed to join club via backend:', err)
-        }
-      }
-
-      if (!joinedClubs.includes(clubId)) {
-        joinedClubs.push(clubId)
-      }
-
-      const memberObj = {
-        id: `mem-${Date.now()}`,
-        name: student.name,
-        email: student.email,
-        rollNumber: student.rollNumber || 'FC2024CS101',
-        className: student.course || student.className || student.year || 'Student',
-        joinedAt: new Date().toISOString()
-      }
-
-      const exists = clubMembers.some((m) => m.email?.toLowerCase() === student.email?.toLowerCase())
-      if (!exists) {
-        clubMembers.unshift(memberObj)
-      }
-
-      setJoined(true)
-      alert(`🎉 Congratulations! You have successfully joined ${club.name}.\nThe club admin has been notified!`)
+    } catch (err) {
+      console.error('Club membership action failed:', err)
+      alert(err?.message || 'Failed to process your club join request.')
+    } finally {
+      setJoinLoading(false)
     }
-
-    localStorage.setItem('hivex-joined-clubs', JSON.stringify(joinedClubs))
-    localStorage.setItem(clubMembersKey, JSON.stringify(clubMembers))
-    window.dispatchEvent(new Event('storage'))
-    window.dispatchEvent(new Event('hivex-member-joined'))
   }
 
   const handleOpenAskClub = () => {
@@ -302,15 +300,34 @@ function ClubPage({ onRegister }) {
 
         <div className="club-details">
           <h2>{club.name}</h2>
-          <p className="club-username">{club.username}</p>
+          <p className="club-username">
+            {club.username}
+            {typeof club.memberCount === 'number' && (
+              <span className="club-member-pill">
+                {' '}
+                • 👥 {club.memberCount} {club.memberCount === 1 ? 'Member' : 'Members'}
+              </span>
+            )}
+          </p>
           <p>{club.description}</p>
 
           <div className="club-action-buttons">
             <button
-              className={`join-button ${joined ? 'joined' : ''}`}
+              className={`join-button ${
+                joined ? 'joined' : joinStatus === 'pending' ? 'pending' : ''
+              }`}
               onClick={handleJoinClub}
+              disabled={joinLoading}
             >
-              {joined ? '✓ Joined' : 'Join Club'}
+              {joinLoading
+                ? 'Sending...'
+                : joined
+                ? '✓ Joined'
+                : joinStatus === 'pending'
+                ? '⏳ Request Pending'
+                : joinStatus === 'rejected'
+                ? 'Request Again'
+                : 'Join Club'}
             </button>
 
             <button className="ask-club-button" onClick={handleOpenAskClub}>
@@ -333,6 +350,17 @@ function ClubPage({ onRegister }) {
               </Link>
             )}
           </div>
+
+          {joinStatus === 'pending' && !joined && (
+            <p className="join-status-note pending">
+              ⏳ Your request to join {club.name} is pending approval from the club admin.
+            </p>
+          )}
+          {joinStatus === 'rejected' && !joined && (
+            <p className="join-status-note rejected">
+              ❌ Your previous request to join {club.name} was rejected by the club admin.
+            </p>
+          )}
         </div>
       </section>
 
@@ -363,11 +391,14 @@ function ClubPage({ onRegister }) {
                 key={`event-${post.id}`}
                 id={post.id}
                 author={club.name}
+                clubIcon={club.icon}
                 username={club.username}
                 time="Recently"
-                content={post.title ? `${post.title}\n${post.content}` : post.content}
+                title={post.title}
+                content={post.content}
                 likes={post.likes || 0}
                 comments={post.comments || 0}
+                registrationsCount={post.registrationsCount || 0}
                 type={post.type || 'event'}
                 actionText={actionText}
                 actionUrl="#"
@@ -377,6 +408,7 @@ function ClubPage({ onRegister }) {
                 imageSrc={post.imageUrl || post.imageSrc || post.image}
                 videoSrc={post.videoUrl || post.videoSrc || post.video}
                 isRegistrationClosed={post.isClosed}
+                canManage={canManageClub && Boolean(post.postId)}
                 registrationType={regType}
                 onRegister={() => {
                   if (onRegister) {
@@ -385,7 +417,8 @@ function ClubPage({ onRegister }) {
                       eventName: post.title || post.content.split('\n')[0] || `${club.name} Event`,
                       registrationType: regType,
                       isClosed: post.isClosed,
-                      eventId: post.id
+                      postId: post.postId || null,
+                      eventId: post.eventId || null
                     })
                   }
                 }}
@@ -410,11 +443,14 @@ function ClubPage({ onRegister }) {
               key={post.id}
               id={post.id}
               author={club.name}
+              clubIcon={club.icon}
               username={club.username}
               time="Recently"
-              content={post.title ? `${post.title}\n${post.content}` : post.content}
+              title={post.title}
+              content={post.content}
               likes={post.likes || 0}
               comments={post.comments || 0}
+              registrationsCount={post.registrationsCount || 0}
               type={post.type || 'announcement'}
               actionText={post.actionText}
               actionUrl="#"
@@ -424,15 +460,17 @@ function ClubPage({ onRegister }) {
               imageSrc={post.imageUrl || post.imageSrc || post.image}
               videoSrc={post.videoUrl || post.videoSrc || post.video}
               isRegistrationClosed={post.isClosed}
+              canManage={canManageClub && Boolean(post.postId)}
               registrationType={getClubRegType(post)}
               onRegister={() => {
                 if (onRegister) {
                   onRegister({
                     clubName: club.name,
-                    eventName: post.title || post.content.split('\n')[0] || `${club.name} Event`,
+                    eventName: post.title || post.content.split('\n')[0] || `${club.name} Post`,
                     registrationType: getClubRegType(post),
                     isClosed: post.isClosed,
-                    eventId: post.id
+                    postId: post.postId || null,
+                    eventId: post.eventId || null
                   })
                 }
               }}

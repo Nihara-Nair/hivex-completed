@@ -9,7 +9,8 @@ const ID_PARAMS = [
   'itemId',
   'userId',
   'queryId',
-  'registrationId'
+  'registrationId',
+  'requestId'
 ]
 
 // Registers a param check on a router so a malformed id returns 400
